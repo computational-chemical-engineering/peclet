@@ -755,15 +755,17 @@ is authoritative.
 
 ## pnm — pore-network extraction
 
-6 in force, 0 superseded — full text in [`decisions/pnm.md`](decisions/pnm.md)
+8 in force, 0 superseded — full text in [`decisions/pnm.md`](decisions/pnm.md)
 
 ### In force
 
 - **Core/film throat tier criterion must be geometric (both cells fluid-centered), not an openness threshold**. **Rejected:** an openness-threshold criterion for the core/film tier  <sub>peclet-pnm-split.md:58-61</sub>
 - **Distributed forest/label algorithm design lessons: pointer-jump must not store gid outside extended block; Jacobi double-buffer required, not in-place**. **Rejected:** storing a gid outside the extended block during pointer jumping; in-place flood fill on device  <sub>peclet-pnm-split.md:84-91</sub>
+- **Film faces of extract_network_flow attach to the core patch nearest in face hops; a face at equal hops from m core patches contributes 1/m of every summed quantity to each**. **Rejected:** the previous rule (each film face joins the minimum-label reachable core patch by Jacobi min-propagation), which assigns a film bridging two throats w  <sub>pnm</sub>
 - **Network-flow extraction requires cutcell_pressure=True; fluxes must accumulate on flow basins, not seg-keyed**. **Rejected:** seg-keyed flux accumulation  <sub>peclet-pnm-split.md:31-34</sub>
 - **Periodic-image decisions must never depend on float centroids — anchor on integer peak-voxel coordinates**. **Rejected:** float-centroid-based periodic-image decisions  <sub>peclet-pnm-split.md:74-78</sub>
 - **Solid/pore renumbering must reduce min-appearance per label, not first-appearance gid**. **Rejected:** using first-appearance gid as the label  <sub>peclet-pnm-split.md:94-95</sub>
+- **The Morse route keeps its O(N_pore + N_window + N_patch) bookkeeping replicated on the host of every rank; everything O(cells) or O(faces) runs on the device**. **Rejected:** device tables for the per-pore/window/patch tables (pre-merge numbering, the weak-window merge, row assembly) now; revisit if their counters exceed 5   <sub>A7</sub>
 - **pnm becomes its own project (peclet.pnm); peclet.flow.pnm removed**. **Rejected:** keeping pore-network extraction inside flow as peclet.flow.pnm  <sub>peclet-pnm-split.md:11-16</sub>
 
 ## suite-wide — naming, layout, provisioning

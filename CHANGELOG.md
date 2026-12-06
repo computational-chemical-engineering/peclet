@@ -179,6 +179,31 @@ All notable changes to the peclet suite are documented here. The format is based
     checks. It now pins `set_advection(False)` for its Stokes cases, which follows the flow advection
     default above.
 
+- **`extract_network_flow(..., labels=)`** (single-rank and `_mpi`): run every stage after the segmentation on given
+  pore labels (int32, 1..N, 0 = none). pnm's own ascent labels reproduce the default result bitwise.
+- **`extract_network_flow(..., segmentation="morse", scene=, max_ascent_step=)`** (single-rank and `_mpi`): pores
+  from the partition of the particles' analytic distance function (unions of spheres, boxes and finite cylinders,
+  the `scene` tuple of `peclet.flow.Solver.set_scene`) instead of the voxel ascent; windows between pores found as
+  saddles of that function, measured by rays; the flow outputs on the merged labels carry the prefix `pnm_`.
+- **Per-patch moment frames and film ties** in `extract_network_flow`: `pore_frame_status`, `throat_frame_status`,
+  `throat_tie_faces`, `num_tie_faces`, `throat_area_moment_zyx`, `throat_flux_moment_zyx`, `throat_leg_zyx`,
+  `throat_inscribed_radius`, `pore_gyration_zyx`.
+- **`solve_network_flow(network, coefficients, rho, mu, grad_p_zyx, ...)`**: flow on the extracted network from a
+  convex per-throat and per-pore dissipation law (damped Newton on the element-condensed system), returning throat
+  flows, pore potentials, dissipation and a `state` whose `adjoint` gives loss gradients; `NetworkFlowState`,
+  `DistributedNetworkFlowState`.
+- Input validation of `extract_network_flow(_mpi)`, `mpi_block` and `solve_network_flow`: a triple of the wrong
+  length, a non-finite value or a non-positive spacing raises `ValueError` naming the argument (collectively in MPI).
+- `docs/network_solve.md`: what the extraction and the network solve compute, units, conventions and known limits.
+
+#### Changed
+
+- **Behavior change: film faces split equally among their nearest core patches.** A film face (a face with a
+  solid-centered cell) at equal face-hop distance from m core patches now contributes 1/m of every summed quantity
+  to each of them; before, it joined the minimum-label reachable core patch. `throat_flow` and `throat_area` change where such
+  ties occur: 10 of the default-path `tests/regression/state_hash.py` lines (`network_flow` throat_flow/throat_area)
+  differ from pnm 1.0.3. More than 4 tied patches raise.
+
 ### `peclet-amr`
 
 #### Changed

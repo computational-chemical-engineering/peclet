@@ -93,3 +93,29 @@ Do not reverse an entry here without recording a new decision that supersedes it
     starts fresh at 0.1.0.
 - rejected: keeping pore-network extraction inside flow as peclet.flow.pnm
 - why: none stated beyond the split itself
+
+---
+
+### The Morse route keeps its O(N_pore + N_window + N_patch) bookkeeping replicated on the host of every rank; everything O(cells) or O(faces) runs on the device
+- area: pnm
+- source: A7 study DECISIONS_STEP0.md 2026-11-27 (Q-M3); pnm docs/network_solve.md; pnm c556119 (merge, Decision Desk card a7-pnm-public-merge)
+- decided: 2026-11-27 (default); registered at the pnm merge 2026-12-06, USER (Decision Desk sign-off, option A)
+- status: settled
+- quote: |
+    Q-M3 → default (replicated host bookkeeping of O(N_pore + N_window + N_patch) tables; device if counters > 5 % of
+    wall). It departs from the device-first directive in the letter, not the intent (pnm globalMerge precedent).
+- rejected: device tables for the per-pore/window/patch tables (pre-merge numbering, the weak-window merge, row assembly) now; revisit if their counters exceed 5 % of the wall time
+- why: the tables are small, identical on every rank and transcribed from the reference, as `globalMerge` already is
+
+---
+
+### Film faces of extract_network_flow attach to the core patch nearest in face hops; a face at equal hops from m core patches contributes 1/m of every summed quantity to each
+- area: pnm
+- source: pnm docs/network_solve.md; pnm c556119 (merge; the rule since d2e79b9); A7 study DECISIONS_STEP0.md 2026-11-20, 2026-12-01; umbrella CHANGELOG [Unreleased] peclet-pnm
+- decided: 2026-11-20; default-path change shipped 2026-12-06, USER (Decision Desk sign-off a7-pnm-public-merge, option A)
+- status: settled
+- quote: |
+    face hops, and a film face at equal distance from `m` core patches contributes `1/m` of every summed quantity to each
+    (`throat_tie_faces`, `num_tie_faces`; more than 4 raises).
+- rejected: the previous rule (each film face joins the minimum-label reachable core patch by Jacobi min-propagation), which assigns a film bridging two throats wholly to one of them
+- why: a film bridging two throats belongs to both. Deliberate default-path change: 10 state_hash lines (network_flow throat_flow / throat_area) differ from pnm 1.0.3
