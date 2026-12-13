@@ -5071,7 +5071,7 @@ Do not reverse an entry here without recording a new decision that supersedes it
   plane the mdot gradient is fitted from — the first-order part of the P1 Stefan error); (b) a per-CELL value
   from the one-sided profile (the literal work-order reading): +6.20/+5.62/+5.42 % mdot at N = 64/128/256,
   order 0.10, against +1.31/+0.59/+0.20 %, order 1.37 for cell pinning.
-- provenance: agent-reconstructed from code, needs USER confirmation
+- provenance: agent-reconstructed from code; CONFIRMED by the USER 2026-12-13 (Decision Desk card vof-register-7, choice A)
 
 ### Phase change: quadratic one-sided gradient fit, ON by default
 - area: flow (VoF phase change)
@@ -5083,7 +5083,7 @@ Do not reverse an entry here without recording a new decision that supersedes it
 - rejected: the linear fit (its O(T'' h) curvature bias is the leading error once the plane-anchored
   Dirichlet is on). Evidence: P1 Stefan interface position +0.195 % -> +0.003 % at N = 256; mdot kernel order
   1.1 -> 2.0.
-- provenance: agent-reconstructed from code, needs USER confirmation
+- provenance: agent-reconstructed from code; CONFIRMED by the USER 2026-12-13 (Decision Desk card vof-register-7, choice A)
 
 ### Phase change: the interfacial area A_Gamma is the PLIC polygon area ('plic'), the default
 - area: flow (VoF phase change)
@@ -5096,7 +5096,7 @@ Do not reverse an entry here without recording a new decision that supersedes it
   plicArea is within 0.5 % of 4 pi R^2 and the cascade does not improve it; WO-P3b's 5.5-9.3 % "PLIC area
   deficit" was its probe's 4^3 sub-sampling (drops a quarter of the interfacial cells). All per-cell modes are
   exact on a plane.
-- provenance: agent-reconstructed from code, needs USER confirmation
+- provenance: agent-reconstructed from code; CONFIRMED by the USER 2026-12-13 (Decision Desk card vof-register-7, choice A)
 
 ### Contact line: Cox–Voinov apparent angle at the cell scale with an EXPLICIT slip length
 - area: flow (VoF wetting)
@@ -5109,7 +5109,7 @@ Do not reverse an entry here without recording a new decision that supersedes it
   smoothed by a 3-point in-wall mean (ON, `set_contact_angle_smoothing` is the ablation).
 - rejected: relying on the scheme's numerical slip (proportional to the cell size, so the imposed angle is
   silently grid-dependent; VOF_PLAN §6). "ALWAYS state lambda alongside a dynamic-wetting result."
-- provenance: agent-reconstructed from code, needs USER confirmation
+- provenance: agent-reconstructed from code; CONFIRMED by the USER 2026-12-13 (Decision Desk card vof-register-7, choice A)
 
 ### Contact line: Navier wall slip shares ONE lambda with the dynamic angle; 0 is bitwise no-slip
 - area: flow (VoF wetting / cut-cell IBM)
@@ -5125,7 +5125,7 @@ Do not reverse an entry here without recording a new decision that supersedes it
   capillary number.
 - open (from the code survey, not decided): the name `lambda_cells` reads "the caller's own units" — a
   cell-unit name on a physical-unit argument (PLAN.md bindings row; PHYSICAL_UNITS Phase 4, a USER decision).
-- provenance: agent-reconstructed from code, needs USER confirmation
+- provenance: agent-reconstructed from code; CONFIRMED by the USER 2026-12-13 (Decision Desk card vof-register-7, choice A)
 
 ### Contact line: the theta-plane is anchored by the anchor cell's VOLUME (pivot 'volume')
 - area: flow (VoF wetting)
@@ -5138,7 +5138,7 @@ Do not reverse an entry here without recording a new decision that supersedes it
   -sdf(p_f) cos(theta), measured 0.26 cell fraction at theta = 60 with the WRONG sign. 'centroid' (the
   Afkhami–Bussmann / Basilisk contact.h rule) and 'contact-line' are idempotent (1e-15 on G0a) and kept as
   ablations; why 'volume' over them is not stated in the sources read.
-- provenance: agent-reconstructed from code, needs USER confirmation
+- provenance: agent-reconstructed from code; CONFIRMED by the USER 2026-12-13 (Decision Desk card vof-register-7, choice A)
 
 ### Open boundaries: the colour rules of rung V-BC (inflow flux colour, inletOutlet backflow, outflow 1/rho_f)
 - area: flow (VoF open boundaries)
@@ -5157,4 +5157,4 @@ Do not reverse an entry here without recording a new decision that supersedes it
   a reversing face (re-injects whatever sits at the outlet, e.g. feeds a draining film back); (3) the plain
   phi difference after the operator fix: stratified duct, ratio 10, max|div| 9.97e-05 without vs 8.31e-10
   with the factor (test_vof_bc.cpp gate F2).
-- provenance: agent-reconstructed from code, needs USER confirmation
+- provenance: agent-reconstructed from code; CONFIRMED by the USER 2026-12-13 (Decision Desk card vof-register-7, choice A)
