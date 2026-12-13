@@ -5057,3 +5057,104 @@ Do not reverse an entry here without recording a new decision that supersedes it
   dependence and does not pass alone: 7.4e-15 > 1e-15)
 - why: 1e-15 is ~4 ulp of a colour in [0, 1], below what a libm last-bit difference moves; 1e-13 stays 10x below the
   eps = 1e-12 scale at which a real block-container defect shows.
+
+### Phase change: the interfacial Dirichlet condition is plane-anchored (per face), ON by default
+- area: flow (VoF phase change)
+- source: src/flow_bindings_phase_change.hpp `set_phase_change_plane_dirichlet` docstring; commits 58be303
+  (feat, rungs P2+P3), 48612c1 (WO-P23 findings: the P1 four-way ablation)
+- decided: 2026-09-02 (WO-P23)
+- status: settled (default ON; `diagnostics.set_phase_change_plane_dirichlet(False)` = rungs P0/P1)
+- decision: for a pure cell next to an interfacial cell, the face row carries k*open*(T_i - T_G)/theta with
+  theta the distance to the neighbour's PLIC plane along the face axis; the interfacial cell's own value is
+  never read.
+- rejected: (a) pinning the whole interfacial CELL at T_G (P0/P1: a half-cell, sign-changing mismatch with the
+  plane the mdot gradient is fitted from — the first-order part of the P1 Stefan error); (b) a per-CELL value
+  from the one-sided profile (the literal work-order reading): +6.20/+5.62/+5.42 % mdot at N = 64/128/256,
+  order 0.10, against +1.31/+0.59/+0.20 %, order 1.37 for cell pinning.
+- provenance: agent-reconstructed from code, needs USER confirmation
+
+### Phase change: quadratic one-sided gradient fit, ON by default
+- area: flow (VoF phase change)
+- source: `set_phase_change_quadratic_fit` docstring; commits 58be303, 48612c1
+- decided: 2026-09-02 (WO-P23)
+- status: settled (default ON; `diagnostics.set_phase_change_quadratic_fit(False)` is the ablation)
+- decision: T - T_G = G phi + Q phi^2 in least squares over the same 5^3 pure-cell samples with the Malan
+  collinearity weights (the Aslam quadratic extrapolation without PDE sweeps).
+- rejected: the linear fit (its O(T'' h) curvature bias is the leading error once the plane-anchored
+  Dirichlet is on). Evidence: P1 Stefan interface position +0.195 % -> +0.003 % at N = 256; mdot kernel order
+  1.1 -> 2.0.
+- provenance: agent-reconstructed from code, needs USER confirmation
+
+### Phase change: the interfacial area A_Gamma is the PLIC polygon area ('plic'), the default
+- area: flow (VoF phase change)
+- source: `diagnostics.set_phase_change_area` docstring; commits d4439a1, fad83ca (WO-P3c), b5ad955 (K5 gate)
+- decided: 2026-09-03 (WO-P3c)
+- status: settled (default 'plic'; the cascade-* and sheet-* modes are study instruments)
+- decision: A_Gamma = plicArea = |m|_2 dV/dalpha on the MYC normal.
+- rejected: the curvature-cascade geometries ('cascade-metric', 'cascade-normal', 'cascade-footprint') and the
+  joined marching-tetrahedra sheets (WO-P3d). Evidence: on a resolved sphere (16^3 sub-sampling) summed
+  plicArea is within 0.5 % of 4 pi R^2 and the cascade does not improve it; WO-P3b's 5.5-9.3 % "PLIC area
+  deficit" was its probe's 4^3 sub-sampling (drops a quarter of the interfacial cells). All per-cell modes are
+  exact on a plane.
+- provenance: agent-reconstructed from code, needs USER confirmation
+
+### Contact line: Cox–Voinov apparent angle at the cell scale with an EXPLICIT slip length
+- area: flow (VoF wetting)
+- source: `set_contact_angle_dynamic` docstring (src/flow_bindings_vof.hpp); commits da81278 (WO-V6), c479f45
+  (WO-V6 findings)
+- decided: 2026-09-02 (WO-V6)
+- status: settled; opt-in (no call = the static V5b angle, byte-identical)
+- decision: theta_Delta^3 = theta_e^3 + 9 Ca_cl ln(Delta/lambda), outer cut-off at the cell size, lambda/Delta
+  given by the caller in (0, 1) (Afkhami, Zaleski & Bussmann 2009); theta clamped to [1, 179] deg; U_cl
+  smoothed by a 3-point in-wall mean (ON, `set_contact_angle_smoothing` is the ablation).
+- rejected: relying on the scheme's numerical slip (proportional to the cell size, so the imposed angle is
+  silently grid-dependent; VOF_PLAN §6). "ALWAYS state lambda alongside a dynamic-wetting result."
+- provenance: agent-reconstructed from code, needs USER confirmation
+
+### Contact line: Navier wall slip shares ONE lambda with the dynamic angle; 0 is bitwise no-slip
+- area: flow (VoF wetting / cut-cell IBM)
+- source: `set_wall_slip_length` docstring; commits 9ad0646 (doc), fa1e346 (feat), ef6c58e (gates, MPI ctest
+  wall_slip_mpi)
+- decided: 2026-09-03 (WO-V6b)
+- status: settled; opt-in (default 0)
+- decision: u_t(wall) - u_body = lambda du_t/dn in the Robust-Scaled cut-cell closure, wall-normal untouched;
+  one lambda shared with set_contact_angle_dynamic (last call wins) so the Cox–Voinov cut-off and the wall
+  closure cannot disagree; lambda = 0 never enters the slip branch (bitwise no-slip).
+- rejected: no-slip under a moving contact line — the line then advances only at the numerical slip, ~1/180 of
+  Lucas–Washburn (WO-V6 finding 6), and WO-V7 found every imbibition verdict inverted below the crossing
+  capillary number.
+- open (from the code survey, not decided): the name `lambda_cells` reads "the caller's own units" — a
+  cell-unit name on a physical-unit argument (PLAN.md bindings row; PHYSICAL_UNITS Phase 4, a USER decision).
+- provenance: agent-reconstructed from code, needs USER confirmation
+
+### Contact line: the theta-plane is anchored by the anchor cell's VOLUME (pivot 'volume')
+- area: flow (VoF wetting)
+- source: `diagnostics.set_contact_angle_pivot` docstring; commits 58fabcd (rung V5b, WO-S), db73565 (V5b
+  findings: G0 idempotence)
+- decided: 2026-09-02 (V5b)
+- status: settled (default 'volume'; the others are ablations)
+- decision: match the anchor fluid cell's liquid volume with plicAlpha.
+- rejected: 'projected-centroid' (the work order's c = p_f - sdf(p_f) n_w): not idempotent, shifts the plane by
+  -sdf(p_f) cos(theta), measured 0.26 cell fraction at theta = 60 with the WRONG sign. 'centroid' (the
+  Afkhami–Bussmann / Basilisk contact.h rule) and 'contact-line' are idempotent (1e-15 on G0a) and kept as
+  ablations; why 'volume' over them is not stated in the sources read.
+- provenance: agent-reconstructed from code, needs USER confirmation
+
+### Open boundaries: the colour rules of rung V-BC (inflow flux colour, inletOutlet backflow, outflow 1/rho_f)
+- area: flow (VoF open boundaries)
+- source: `set_vof_inflow`, `set_vof_backflow`, `diagnostics.set_outflow_rho_correction` docstrings
+  (src/flow_bindings_vof_blocks.hpp); commits 86192ad (rung V-BC), ab4be5d (WO-R2: outflow operator row and
+  the two VoF defaults)
+- decided: 2026-09-02 (V-BC, WO-R2)
+- status: settled
+- decision: (1) the inflow colour is boundary DATA and a flux statement: on a face whose donor is outside the
+  domain the geometric flux is replaced by the algebraic C_donor * a (wyFaceFluxBc); a fractional value means
+  "this fraction of the incoming flux is liquid". (2) Outflow faces are zero-gradient where fluid leaves and
+  carry the inletOutlet value (default 0 = gas) where it re-enters (OpenFOAM inletOutletFvPatchField, Rusche
+  2002 §4). (3) The high-side outflow projection correction carries the 1/rho_f mobility factor (default True
+  since WO-R2), consistent with the fixed outflow operator row.
+- rejected: (1) a geometric PLIC flux from a prescribed ghost band (no usable MYC normal); (2) zero-gradient on
+  a reversing face (re-injects whatever sits at the outlet, e.g. feeds a draining film back); (3) the plain
+  phi difference after the operator fix: stratified duct, ratio 10, max|div| 9.97e-05 without vs 8.31e-10
+  with the factor (test_vof_bc.cpp gate F2).
+- provenance: agent-reconstructed from code, needs USER confirmation
