@@ -145,6 +145,15 @@ All notable changes to the peclet suite are documented here. The format is based
 
 #### Fixed
 
+- **MPI, communication-avoiding momentum sweeps: a mid-run stencil rebuild now re-exchanges the
+  stencil ring.** A call that rebuilds the momentum stencils during a run (`set_dt`, `set_rho`,
+  `set_mu`, ...) did not re-exchange the CA stencil and mask ghost ring, so at np > 1 the next sweeps
+  read stale ring rows. Affected: constant-property runs with explicit advection at np > 1 whose dt or
+  properties change during the run; the result then depended on the rank count (1.7e-2 at np 2,
+  4.9e-2 at np 4, relative to np 1). Every stencil builder now marks the ring dirty (flow `3578a9c`);
+  np 2 and 4 agree with np 1 to 5e-16, and runs without a mid-run change are bit-identical to before.
+  Falsifier ctest `ca_stale_ring_mpi_np{1,2,4}` (flow `00de956`).
+
 - **`redistribute` resets the sharp viscous interface's per-step state with the block.** After a
   rebalance the sharp band assembly still indexed the old block's colour and plane fields — an
   out-of-bounds read: a host SEGFAULT in `vof_redistribute_mpi_np{2,4}`, silent on CUDA. The interface
