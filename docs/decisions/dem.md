@@ -1655,3 +1655,27 @@ PSOR would have a unique least-displacement fixed point and legitimate over-rela
 - rejected: treating the "too weak by ~Z" defect as closed everywhere
 - why: the cone path is selected by `usePersistPre && velocityUseGS`, so at g = 0 (LS-growth packing, the HCS benchmark) or with the Jacobi velocity solve the count-averaged friction (`legacyFriction`) still runs and the ~Z under-friction of the 2026-06-14 entry applies there. (The MPI exclusion in the commit message no longer appears in the gate.)
 - supersedes: none (scopes "Body-body multi-contact friction is quantitatively too weak (by ~coordination number Z)…": fixed on the gravity + GS path, open at g = 0 / Jacobi)
+
+---
+
+### Impulsive (g = 0) restitution: one refined contact point per grid-SDF manifold, not the shell-point centroid
+- area: dem
+- source: dem `e76a64c` (merge of branch impulse-point); `dem/docs/impulse_contact_point.md` (design, gates, results); Desk card dem-impulse-point-cost (A, 2026-12-19)
+- decided: 2026-12-18 (landed 2026-12-20)
+- status: settled
+- quote: |
+    In the g = 0 one-shot restitution solve, a grid-SDF manifold's single impulse acts at one refined
+    contact point: the deepest point of the probe body's surface in its target (wall plane, wall SDF or
+    the other body), found on device by a 4-step projected secant iteration with one-grid-spacing
+    gradients. The point falls back to the shell-point centroid when it is not valid (flat face,
+    active set spread over several patches, off surface, too shallow, too far). Analytic shapes, the
+    PGS (|g| > 0) path, the position projection and friction are unchanged.
+    Evidence: ellipsoid (1, 0.6, 0.45) on a wall, e = 0.5, 10-80 deg: max |e - 0.5| 5.2e-4 at 2104 shell
+    points (was 2.7e-2; 8.9e-2 at 568, 1.2e-2 at 7456), now independent of the shell; body-body curved
+    targets 1.3e-3 to 3.0e-3 (were 3.0e-2 to 8.8e-2); grid-SDF spheres at non-aligned orientation 0.500000
+    (were 0.468-0.4998). Cost on GPU: own kernels +0.35 %; +1.08 +- 0.31 % per step in the mean over 12
+    start states, because the corrected trajectory needs +0.17 overlap-projection iterations per substep.
+- rejected: a shell-density requirement (the error is O(shell spacing)); a paraboloid fit over the active shell points (dem stores no shell adjacency, and 2-8 points do not determine a paraboloid); refining multi-patch manifolds at one point (a tilted ring got its whole impulse at one rim point: spurious spin)
+- why: the centroid of the first shell points to cross is off the true contact point by up to the shell spacing, so the lever arm and the contact-point restitution of oblique non-spherical impacts were wrong and did not converge with the time step
+- supersedes: none. Open: patch clustering for multi-patch manifolds, the same point on the PGS path and for friction, a body on several walls in one manifold
+

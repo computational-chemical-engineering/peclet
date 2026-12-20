@@ -170,6 +170,20 @@ All notable changes to the peclet suite are documented here. The format is based
   per-colour exchange runs instead); even extents are bitwise unchanged. Pre-existing; gate
   `ca_odd_periodic_mpi`.
 
+### `peclet-dem`
+
+#### Changed (named numerics change)
+
+- **The impulsive (`g = 0`) restitution solve applies a grid-SDF body's impulse at a refined contact
+  point** — the deepest point of the body's surface in its target — instead of the centroid of the
+  first shell points to cross; the centroid is kept for flat faces and multi-patch contacts. Oblique
+  impacts of non-spherical bodies now have the prescribed restitution at the contact point,
+  independent of the shell density (ellipsoid on a wall, e = 0.5, 10-80 deg: max error 5.2e-4, was
+  2.7e-2 at 2104 shell points). **Results change** for every impulsive run with grid-SDF bodies,
+  grid-SDF spheres at non-aligned orientation included (0.468-0.4998 -> 0.500000). Analytic shapes,
+  the gravity (PGS) path, friction and the Hertz engine are bitwise unchanged. GPU cost about +1 %
+  per step. Design and evidence: `dem/docs/impulse_contact_point.md`.
+
 ### `peclet-pnm`
 
 #### Added
