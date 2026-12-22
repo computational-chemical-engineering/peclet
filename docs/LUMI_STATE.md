@@ -10,7 +10,7 @@ Marks: [LUMI] read on LUMI's pages on 2026-12-22; [inf] inference, not tested.
 - **Nothing has run on AMD hardware.** Scripts and image recipe are ready; all modules compile for `gfx90a` on ROCm 7.2.4.
 - Next, before LUMI access: measure memory per cell and set-up time of `scaling_bench.py` at 384^3 on an NVIDIA GPU (for G4).
 - Next, with access: package A below. No login and no job without the user's go; who may log in is in the private file.
-- The `Containers` and `Site` workflows fail since GitHub's runner moved to Ubuntu 26.04 (Apptainer 1.3.6 does not install).
+- `Containers` and `Site` are pinned to `ubuntu-24.04` (`3ec1361`): Apptainer 1.3.6 does not install on 26.04.
 
 **Packages, in order.** Each waits for the gates of the one before.
 
@@ -77,7 +77,7 @@ then PyTorch). They lie on LUMI under `/appl/local/laifs/containers/` and, all l
 
 | Gate | Pass criterion | Result |
 |---|---|---|
-| G0 HIP compile of the chosen version on ROCm 7 | all modules link; import works | links: PASS 22 Dec (local, `main`); GitHub build 51081848705 FAILED before our recipe (Apptainer 1.3.6 does not install on the new Ubuntu 26.04 runner; repair waits for the user); import needs LUMI |
+| G0 HIP compile of the chosen version on ROCm 7 | all modules link; import works | links: PASS 22 Dec, on the workstation and as a full image in GitHub run 51085178685 (not published); import needs LUMI |
 | G1 Install, each route | `execution_space` = HIP, `has_mpi` true, log shows device buffers when asked for | open |
 | G2 Small sphere array, 1 and 8 GCDs | identical printed permeability (as in the Snellius smoke test); DEM particle count unchanged | open |
 | G3 Bed of 1,043 spheres, 384^3 | mean velocity within 1e-10 relative of the reference of the same version and step count, for all rank counts; steady k/R^2 = 0.01712242 | open |
