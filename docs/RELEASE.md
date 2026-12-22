@@ -436,8 +436,10 @@ with a capital P, `-DMPIEXEC_EXECUTABLE=$(which mpirun)`, `FRESH=1` when the CUD
 
 ## 8. Phase G — LUMI package (untested)
 
-State: **no peclet-hip image has ever been published.** The `hip-gfx90a` container job fails at
-link time in every release run since 0.3.0 with
+State: `peclet-hip:<version>-gfx90a` images are built and published with every release since 0.7.0; **none has run
+on AMD hardware.** Recipe, scripts and the validation list: [LUMI.md](LUMI.md).
+
+History, for new binding code. Every release run from 0.3.0 to 0.6.0 failed at link time with
 
 ```
 ld.lld: error: undefined hidden symbol: vtable for Kokkos::Impl::SharedAllocationRecord<Kokkos::HIPSpace, ...>
@@ -448,8 +450,7 @@ ld.lld: error: undefined hidden symbol: vtable for std::_Sp_counted_ptr_inplace<
 the diagnosis "gc-sections drops the vtables" is refuted. The references are emitted with hidden
 visibility because nanobind sets `CXX_VISIBILITY_PRESET hidden` on the module target
 (`nanobind_set_visibility`), and under hipcc/lld the vtables of these header-instantiated classes
-are not emitted in the same object. The same link will fail for a source build on LUMI, so **this
-blocks every LUMI delivery, container or not.**
+are not emitted in the same object. A source build fails in the same way.
 
 **Resolved 2026-09-04:** experiment 1 (run 33868865327) made flow, dem, voro link; core's `amr` and
 voro's wrappers then failed for virtual classes in anonymous namespaces (named namespaces fixed it);
@@ -466,14 +467,14 @@ Experiments, in order of plausibility (each is one `workflow_dispatch` of `Conta
 3. Relocatable device code: `-DKokkos_ENABLE_HIP_RELOCATABLE_DEVICE_CODE=ON` + `-fgpu-rdc` on the modules.
 4. Drop `-fvisibility-inlines-hidden` if the ROCm clang adds it; check `hipcc --verbose`.
 
-Until one passes, the LUMI deliverable of a release is:
+The LUMI deliverable of a release, until [LUMI.md §5](LUMI.md#5-what-validated-on-lumi-will-mean) has passed:
 
-- `docs/LUMI.md` — the site recipe (Cray PE modules, `hipcc`, `craype-accel-amd-gfx90a`, ROCm ≤ host driver, Cray-MPICH ABI bind model) with a banner **"untested — no LUMI allocation yet"**;
-- `tools/hpc/install_lumi.sh` — the source-install script mirroring the Snellius one (untested);
-- `containers/hip.def` + `lumi-run.sh` + `submit/lumi.slurm` as they are, with the known-failure note in `docs/containers.md`.
+- the `peclet-hip` image, with `containers/lumi-run.sh` and `containers/submit/lumi.slurm`;
+- `tools/hpc/install_lumi.sh`, the source build;
+- one sentence in the release notes that LUMI/HIP is untested on AMD hardware.
 
-The release notes must say this in one sentence. When LUMI time is granted: run experiment 1 on a
-LUMI login node first (link only, seconds), then the smoke job, then re-dispatch the container job.
+`main` is compiled for HIP only on a version tag or by a manual dispatch of `Containers` (`only=hip`,
+`push=false`): dispatch it before tagging a release.
 
 ---
 

@@ -1,51 +1,88 @@
 #!/bin/bash
 # ==========================================================================================
-# Site install of a peclet RELEASE on LUMI-G — UNTESTED (docs/LUMI.md). Mirrors install_snellius.sh.
+# Site build of a peclet RELEASE on LUMI-G from source — UNTESTED (docs/LUMI.md). Mirrors
+# install_snellius.sh.
 #
-#   sbatch -p dev-g --gpus-per-node=1 --ntasks-per-node=1 -t 2:00:00 tools/hpc/install_lumi.sh v0.7.0
+#   sbatch --account=project_46XXXXXXX tools/hpc/install_lumi.sh v1.5.0
+#   LUMI_STACK=LUMI/25.09 sbatch --account=... tools/hpc/install_lumi.sh v1.5.0   # before Jan 2027
 #
-# Known blocker: the HIP link of the nanobind modules fails ("undefined hidden symbol: vtable for
-# Kokkos::Impl::SharedAllocationRecord<HIPSpace...>") — see docs/LUMI.md §4 for the experiments.
-# Products (on success): $PROJ/suite-<tag>/.venv and $PROJ/wheelhouse/<tag>-lumi-hip/
+# LUMI asks users not to keep Python environments on Lustre (many small files; /project allows 100k).
+# So everything is built under /tmp on the node, and only three files are kept in $OUT:
+#   peclet-<tag>-<stack>.tar       the venv, packed; it unpacks to the SAME /tmp path it was built at
+#   peclet-<tag>-<stack>.env       modules + variables to source in a job (it unpacks nothing itself)
+#   peclet-<tag>-<stack>-wheels.tar
+# Use in a job:
+#   source $OUT/peclet-<tag>-<stack>.env
+#   srun --ntasks-per-node=1 --ntasks=$SLURM_NNODES tar -xf $PECLET_TAR -C /tmp
+#   srun ... $PECLET_VENV/bin/python driver.py
+#
+# Env: LUMI_STACK  software stack (default LUMI/26.03, the default stack after January 2027)
+#      LUMI_ROCM   rocm module; has a default for the stacks listed below, required for any other
+#      OUT         output directory (default /project/<account>/peclet)
 # ==========================================================================================
 #SBATCH --job-name=peclet-install-lumi
 #SBATCH --partition=dev-g
+#SBATCH --nodes=1
 #SBATCH --gpus-per-node=1
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=16
+#SBATCH --mem=120G
 #SBATCH --time=02:00:00
 #SBATCH --output=peclet-install-%j.out
-#SBATCH --account=project_46XXXXXXX
 set -euo pipefail
 TAG="${1:?usage: install_lumi.sh <tag>}"
-PROJ="${PROJ:-/project/${SLURM_JOB_ACCOUNT:-project_46XXXXXXX}/peclet}"
-SUITE="$PROJ/suite-$TAG"; WHEELS="$PROJ/wheelhouse/$TAG-lumi-hip"
+STACK="${LUMI_STACK:-LUMI/26.03}"
+IPC_LEGACY=""
+case "$STACK" in
+  LUMI/25.09) ROCM="${LUMI_ROCM:-rocm/6.4.4}" ;;
+  LUMI/26.03) ROCM="${LUMI_ROCM:-rocm/7.0.3}" ;;
+  # The GTL library of Cray MPICH needs the legacy IPC mode with ROCm 7.2 (LUMI update page, January 2027).
+  LUMI/26.04) ROCM="${LUMI_ROCM:-rocm/7.2.4}"; IPC_LEGACY=1 ;;
+  *) ROCM="${LUMI_ROCM:?set LUMI_ROCM to the rocm module of $STACK (module spider rocm)}" ;;
+esac
+ACCOUNT="${SLURM_JOB_ACCOUNT:-project_46XXXXXXX}"
+OUT="${OUT:-/project/$ACCOUNT/peclet}"
+NAME="peclet-$TAG-${STACK//\//-}"
+WORK="/tmp/$NAME-build"; VENV="/tmp/$NAME"; SUITE="$WORK/suite"; WHEELS="$WORK/wheels"
+mkdir -p "$OUT" "$WHEELS"
 
-module load LUMI/24.03 partition/G
-module load PrgEnv-gnu craype-accel-amd-gfx90a rocm cray-python
-export MPICH_GPU_SUPPORT_ENABLED=1 CXX=hipcc
+# One list of modules and variables: used here, and written to the .env file the jobs source.
+ENVFILE="$OUT/$NAME.env"
+cat > "$ENVFILE" <<ENV
+module load $STACK partition/G
+module load PrgEnv-gnu craype-accel-amd-gfx90a $ROCM cray-python
+export MPICH_GPU_SUPPORT_ENABLED=1
+# peclet.core detects GPU-aware MPI only for OpenMPI; with Cray MPICH it must be asked for. 0 = host staging.
+export PECLET_CORE_GPU_AWARE_MPI=\${PECLET_CORE_GPU_AWARE_MPI:-1}
+${IPC_LEGACY:+export HSA_ENABLE_IPC_MODE_LEGACY=1}
+export PECLET_TAR=$OUT/$NAME.tar PECLET_VENV=$VENV
+ENV
+set +u; source "$ENVFILE"; set -u
 echo "[lumi_env] $(module -t list 2>&1 | grep -iE 'LUMI|rocm|cray-mpich|cray-python|PrgEnv' | tr '\n' ' ')"
 
-git config --global url."https://github.com/".insteadOf "git@github.com:"
-[ -d "$SUITE/.git" ] || git clone --branch "$TAG" --recurse-submodules https://github.com/computational-chemical-engineering/peclet.git "$SUITE"
+# hipcc is no Cray wrapper: hand it the PE's MPI and GTL flags (LUMI docs, "Compile HIP code").
+export CXX=hipcc
+export HIPCC_COMPILE_FLAGS_APPEND="$(CC --cray-print-opts=cflags)"
+export HIPCC_LINK_FLAGS_APPEND="$(CC --cray-print-opts=libs)"
+case "$HIPCC_LINK_FLAGS_APPEND" in
+  *mpi_gtl_hsa*) ;;
+  *) echo "FATAL: no GTL library in the Cray link flags; GPU-aware MPI would abort in MPI_Init" >&2; exit 1 ;;
+esac
+
+# .gitmodules has ssh URLs; fetch over https (the option reaches the submodule clones too).
+git -c url."https://github.com/".insteadOf="git@github.com:" clone --quiet --branch "$TAG" --recurse-submodules --shallow-submodules --depth 1 \
+  https://github.com/computational-chemical-engineering/peclet.git "$SUITE"
 cd "$SUITE"
-# Put a tree left by an earlier run ON the tag; sync + init picks up submodules added since that clone
-# (geom and amr, family 1.2.0+).
-git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || git fetch --tags origin
-git -c advice.detachedHead=false checkout --quiet "$TAG"
-git submodule sync --recursive; git submodule update --init --recursive
 for _s in morton geom core flow pnm dem voro amr coupling; do
   [ -f "$_s/pyproject.toml" ] || { echo "FATAL: submodule $_s not checked out at $TAG" >&2; exit 1; }
 done
 
 # venv inherits cray-python's mpi4py (built against Cray-MPICH) via --system-site-packages
-python3 -m venv --clear --system-site-packages .venv
-source .venv/bin/activate
-pip install -U pip wheel nanobind numpy scipy matplotlib scikit-build-core hatchling
-python -c "from mpi4py import MPI; print('mpi4py:', MPI.Get_library_version().splitlines()[0])"
+python3 -m venv --clear --system-site-packages "$VENV"
+source "$VENV/bin/activate"
+pip install --no-cache-dir -U pip wheel nanobind numpy scipy matplotlib scikit-build-core hatchling
 
-rm -rf extern/build/lumi-hip extern/install/lumi-hip
-KOKKOS_ARCH=AMD_GFX90A CXX=hipcc tools/bootstrap_deps.sh lumi-hip
+KOKKOS_ARCH=AMD_GFX90A tools/bootstrap_deps.sh lumi-hip
 PREFIX="$SUITE/extern/install/lumi-hip"
 
 # Distributions since family 1.2.0 (docs/CORE_BOUNDARY.md): core -> peclet-halo (host-only MPI);
@@ -53,8 +90,7 @@ PREFIX="$SUITE/extern/install/lumi-hip"
 # geom needs neither Kokkos nor MPI; amr always links MPI + Kokkos (no define). See install_snellius.sh.
 PYINC=$(python3 -c 'import sysconfig; print(sysconfig.get_config_var("INCLUDEPY"))')
 export CMAKE_PREFIX_PATH="$PREFIX"
-export CMAKE_ARGS="-DPython_EXECUTABLE=$SUITE/.venv/bin/python -DPython_INCLUDE_DIR=$PYINC -DMPIEXEC_EXECUTABLE=$(which srun) -DCMAKE_CXX_COMPILER=hipcc"
-mkdir -p "$WHEELS"
+export CMAKE_ARGS="-DPython_EXECUTABLE=$VENV/bin/python -DPython_INCLUDE_DIR=$PYINC -DMPIEXEC_EXECUTABLE=$(which srun) -DCMAKE_CXX_COMPILER=hipcc"
 wheel() { local d="$1"; shift; echo "== pip wheel $d $*"; pip wheel --no-deps --no-build-isolation -w "$WHEELS" "$@" "$d"; }
 wheel ./morton
 wheel ./geom
@@ -65,7 +101,7 @@ cp -r core/packaging core/README.md core/LICENSE "$CORE_SHELL/"
 cp core/packaging/pyproject-core.toml "$CORE_SHELL/pyproject.toml"
 wheel "$CORE_SHELL"                                           # -> peclet-core (pure Python)
 rm -rf "$CORE_SHELL"
-wheel ./flow     --config-settings=cmake.define.PECLET_FLOW_MPI=ON      # <- the link error shows up here first
+wheel ./flow     --config-settings=cmake.define.PECLET_FLOW_MPI=ON
 wheel ./pnm      --config-settings=cmake.define.PECLET_PNM_MPI=ON
 wheel ./dem      --config-settings=cmake.define.PECLET_DEM_MPI=ON
 wheel ./voro     --config-settings=cmake.define.PECLET_VORO_KOKKOS=ON --config-settings=cmake.define.PECLET_VORO_BUILD_PYTHON=ON --config-settings=cmake.define.PECLET_VORO_MPI=ON
@@ -83,4 +119,8 @@ assert not shell, f"a canonical module imported the retired peclet.core shell: {
 print("flow", f.execution_space, "has_mpi", f.has_mpi, "| dem", d.execution_space, "| voro", v.execution_space, "| pnm", p.execution_space)
 assert f.execution_space == "HIP"
 PY
-echo "-> tree $SUITE ; wheelhouse $WHEELS"
+
+tar -cf "$OUT/$NAME.tar" -C /tmp "$NAME"
+tar -cf "$OUT/$NAME-wheels.tar" -C "$WORK" wheels
+rm -rf "$WORK"
+echo "-> $OUT/$NAME.tar, $NAME-wheels.tar, $NAME.env"

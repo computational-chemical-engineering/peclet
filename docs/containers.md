@@ -38,9 +38,8 @@ apptainer pull oras://ghcr.io/computational-chemical-engineering/peclet-cuda:X.Y
 
 !!! warning "LUMI / HIP image — untested on hardware"
     The `peclet-cpu` and `peclet-cuda` images are built, published and run in practice. The **HIP** image
-    builds in CI with the whole family (since 2026-09-04; earlier releases had no HIP image at all because
-    of a link error in the Python modules under `hipcc`) but has **not run on an AMD GPU** — there is no
-    LUMI allocation yet. Treat it as a candidate, not a validated product; see [LUMI](LUMI.md).
+    builds in CI and is published since 0.7.0, but has **not run on an AMD GPU**. Treat it as a candidate,
+    not a validated product; see [LUMI](LUMI.md).
 
 | Image | Backend | For |
 |---|---|---|
@@ -59,9 +58,8 @@ mpirun -np 4 apptainer exec peclet-cpu_latest.sif python3 my_distributed_run.py 
 # --- Snellius (NVIDIA) --- request a GPU, then bind the host driver with --nv:
 srun apptainer exec --nv peclet-cuda_sm90.sif python3 my_run.py
 
-# --- LUMI-G (AMD) --- the launcher wrapper binds the host Cray-MPICH stack (see below):
-module load LUMI partition/G cray-mpich rocm
-srun -n8 --gpus-per-node=8 containers/lumi-run.sh peclet-hip_gfx90a.sif my_run.py
+# --- LUMI-G (AMD) --- one container per rank; see LUMI.md for the images up to 1.5.0:
+srun --mpi=pmi2 -n8 --gpus-per-node=8 containers/lumi-run.sh peclet-hip.sif my_run.py
 ```
 
 `--nv` (NVIDIA) / `--rocm` (AMD) binds the host GPU driver into the container. `execution_space`
@@ -91,7 +89,7 @@ and at runtime the **host** MPI + interconnect libraries are bound in. Each syst
 | System | Target | Image | Wrapper | Submit script |
 |---|---|---|---|---|
 | **Snellius** | NVIDIA A100/H100 multi-GPU | `peclet-cuda:*-sm80` / `-sm90` | `snellius-run.sh` (binds host OpenMPI+UCX+PMIx, `--nv`) | `submit/snellius.slurm` |
-| **LUMI-G** | AMD MI250X multi-GPU | `peclet-hip:*-gfx90a` | `lumi-run.sh` (binds host Cray-MPICH/Slingshot, `--rocm`) | `submit/lumi.slurm` |
+| **LUMI-G** | AMD MI250X multi-GPU | `peclet-hip:*-gfx90a` | `lumi-run.sh` (MPICH + Slingshot library in the image, or host Cray-MPICH; `--rocm`) | `submit/lumi.slurm` |
 | **TU/e SMM** | AMD Genoa multi-node CPU (hybrid MPI+OpenMP) | `peclet-cpu` | `tue-run.sh` (binds host OpenMPI, `OMP_NUM_THREADS`) | `submit/tue-smm.slurm` |
 
 The wrapper is launched **by** `srun`, one container per rank:
@@ -109,8 +107,8 @@ srun --mpi=pmix containers/tue-run.sh peclet-cpu_latest.sif benchmarks/profile_m
 !!! warning "Match the OpenMPI version"
     The CUDA & CPU images ship **OpenMPI 4.1.x** (the `OMPI_VER` in `cuda.def`); the bind model needs the
     host `module load OpenMPI/4.1.x` to be the same series. If your site differs, rebuild the image with
-    `OMPI_VER` set to your `module show OpenMPI` version. LUMI instead uses the **Cray-MPICH ABI**
-    (`libmpi.so.12`) — no version pin, but keep the ROCm base tag `≤` the LUMI driver's ROCm.
+    `OMPI_VER` set to your `module show OpenMPI` version. The LUMI image brings its own MPICH and needs no
+    host MPI; there the ROCm version of the image must be one that the LUMI driver supports ([LUMI](LUMI.md)).
 
 A site-built install (no container) is the other multi-GPU route on Snellius:
 `tools/hpc/install_snellius.sh` builds the family from a release tag against the module toolchain —

@@ -1,90 +1,95 @@
 # Running peclet on LUMI (CSC / EuroHPC) — UNTESTED
 
-> **Status: the HIP container image builds (since 2026-09-04, CI run 33874788583, whole family with
-> MPI on) but no peclet build has ever RUN on LUMI.** This page is the recipe we intend to validate
-> once a LUMI allocation is granted. Every command below is derived from the LUMI documentation and
-> from the Snellius recipe ([SNELLIUS.md](SNELLIUS.md)), not from a run. The former blocker, a link
-> error in the HIP build of the Python modules, is fixed (§4). Treat the version pins as hypotheses.
+> **Status: no peclet build has ever RUN on LUMI or on any AMD GPU.** The HIP container images build
+> in CI and are published since 0.7.0. This page is the recipe we intend to validate; it follows the
+> LUMI documentation as read on 2026-12-22, not a run. Treat versions and paths as hypotheses until
+> §5 is filled in.
 
-## Coordinates (fill in when the project exists)
+## Coordinates
 
 | | |
 |---|---|
-| host | `lumi.csc.fi` (`lumi-uan01..04` login nodes) |
+| host | `lumi.csc.fi` |
 | account | `project_46XXXXXXX` (every `#SBATCH --account`) |
-| project space | `/project/project_46XXXXXXX/peclet` (small, backed up) / `/scratch/project_46XXXXXXX` (runs) |
-| GPU partition | `standard-g` / `small-g` / `dev-g` — MI250X, **8 GCDs per node** (each MI250X = 2 GCDs = 2 "GPUs"), 4 nodes minimum on `standard-g` |
-| CPU partition | `standard` / `small` — 2× AMD EPYC 7763, 128 cores/node |
-| container runtime | Apptainer/Singularity; site images under `/appl/local/containers/sif-images/` |
+| `/project/<account>` | 50 GB and 100k files (more on request): images, archives, logs |
+| `/scratch/<account>` | 50 TB: runs. **No LUMI file system is backed up.** Home is 20 GB |
+| GPU partitions | MI250X, **8 GCDs per node** (one MI250X module = 2 GCDs), one MPI rank per GCD. `standard-g`: whole nodes, 2 days, 1024 nodes. `small-g`: 3 days, 4 nodes. `dev-g`: 2 h on up to 8 nodes, 30 min on up to 32, one running job |
+| CPU partitions | `standard` / `small` — 2× AMD EPYC 7763, 128 cores per node |
 
-Billing is per GPU-hour with **one GCD = one GPU**; `--gpus-per-node=8` books a full node.
+**Billing.** The unit is the GPU-hour of one MI250X module, that is two GCDs. `standard-g` bills the whole
+node: 4 GPU-hours per node-hour. `small-g` and `dev-g` bill 0.5 GPU-hour per GCD-hour, and count a GCD for
+every 8 cores or 64 GB of memory if that gives more. Storage: LUMI-P 1×, flash 3×, LUMI-O 0.25× its TB-hours.
+([LUMI billing page](https://docs.lumi-supercomputer.eu/runjobs/lumi_env/billing/))
 
-## 1. Toolchain (Cray PE)
+## 1. Software stack: the January 2027 upgrade
+
+LUMI is upgraded in January 2027
+([update page](https://lumi-supercomputer.github.io/LUMI-training-materials/User-Updates/Update-202701/)).
+The programming environments 23.09 and 24.03 are removed, so `LUMI/24.03` recipes stop working.
+
+| Stack | ROCm module | Note |
+|---|---|---|
+| `LUMI/25.09` | `rocm/6.4.4` | before the upgrade |
+| `LUMI/26.03` | `rocm/7.0.3` | default afterwards |
+| `LUMI/26.04` | `rocm/7.2.4` (system) | GPU codes with MPI need `HSA_ENABLE_IPC_MODE_LEGACY=1` |
+
+A ROCm driver supports only a range of user-space ROCm versions, which matters for containers: an image on
+ROCm 7.2.4 fits the driver after the upgrade, one on ROCm 6.2.4 (peclet images up to 1.5.0) the one before it.
+
+**GPU-aware MPI must be asked for.** `peclet.core` detects it only for OpenMPI. On LUMI the halo exchange is
+staged through the host, without a message, unless `PECLET_CORE_GPU_AWARE_MPI=1` is set; the scripts below set
+it. `PECLET_CORE_HALO_VERBOSE=1` prints which path is used. Always state it next to a timing.
+
+## 2. Building from source (`tools/hpc/install_lumi.sh`)
 
 ```bash
-module load LUMI/24.03 partition/G          # the software stack; check `module avail LUMI`
-module load PrgEnv-cray                      # or PrgEnv-gnu; hipcc is the device compiler either way
-module load craype-accel-amd-gfx90a rocm     # MI250X target + ROCm (6.0.x on LUMI/24.03)
-module load cray-python                      # Python 3.11 with mpi4py already built against Cray-MPICH
-export MPICH_GPU_SUPPORT_ENABLED=1           # GPU-aware Cray-MPICH
-export CXX=hipcc
+sbatch --account=project_46XXXXXXX tools/hpc/install_lumi.sh v<family>                        # LUMI/26.03
+LUMI_STACK=LUMI/25.09 sbatch --account=project_46XXXXXXX tools/hpc/install_lumi.sh v<family>
 ```
 
-Facts to verify on day one: the exact `LUMI/` stack and `rocm` version (`module spider rocm`), that
-`cray-python`'s `mpi4py` imports and reports `MPI.Get_library_version()` = Cray MPICH, and that
-`hipcc --offload-arch=gfx90a` compiles a trivial Kokkos kernel from the bootstrapped prefix.
-
-## 2. Building from source (`tools/hpc/install_lumi.sh`, untested)
-
-Mirrors `install_snellius.sh`: clone the umbrella at the release tag into its own tree, `python -m venv
---system-site-packages` (to inherit `cray-python`'s mpi4py rather than rebuilding it), bootstrap
-Kokkos for `lumi-hip` (`KOKKOS_ARCH=AMD_GFX90A`, `CXX=hipcc`), then `pip wheel` the family in
-dependency order (morton, geom, core → `peclet-halo`, the `peclet-core` shell, flow, pnm, dem, voro,
-amr, coupling) with `PECLET_*_MPI=ON` into `wheelhouse/<tag>-lumi-hip/` and install from there.
+LUMI asks users
+[not to install Python packages directly on its file systems](https://docs.lumi-supercomputer.eu/software/installing/python/).
+The script therefore builds under `/tmp` on the node and keeps three files in `/project/<account>/peclet`: the
+packed environment, its wheels, and an `.env` file with the modules and variables. A job unpacks it once per node:
 
 ```bash
-cd /project/project_46XXXXXXX/peclet
-git clone --branch v<family> --recurse-submodules https://github.com/computational-chemical-engineering/peclet.git suite-v<family>
-sbatch -p dev-g --gpus-per-node=1 --ntasks-per-node=1 -t 2:00:00 suite-v<family>/tools/hpc/install_lumi.sh v<family>
+source /project/project_46XXXXXXX/peclet/peclet-v<family>-LUMI-26.03.env
+srun --ntasks-per-node=1 --ntasks=$SLURM_NNODES tar -xf $PECLET_TAR -C /tmp
+srun ... $PECLET_VENV/bin/python driver.py
 ```
 
 Differences from Snellius that the script encodes:
 
 - **hipcc, not nvcc**: Kokkos is configured with `-DCMAKE_CXX_COMPILER=hipcc` and
   `-DKokkos_ARCH_AMD_GFX90A=ON`; there is no `Kokkos_ENABLE_*_CONSTEXPR` analogue to remember.
-- **MPI is Cray-MPICH**: `mpicc`/`CC` wrappers come from the PE; `-DMPIEXEC_EXECUTABLE=$(which srun)`
-  (there is no `mpirun`).
-- **No `--gpus-per-task` binding by default**: LUMI's recommended GPU↔CPU affinity is a
-  `select_gpu` wrapper that sets `ROCR_VISIBLE_DEVICES=$SLURM_LOCALID` and a CPU mask per GCD; the
-  smoke job below carries a minimal version.
-- Under `Kokkos_ENABLE_HIP` every module sets `CXX_VISIBILITY_PRESET default` (the fix of §4);
-  `-Wl,--no-gc-sections` alone did not help. Virtual wrapper classes in binding TUs must live in named
-  namespaces.
+- **MPI is Cray-MPICH**. `hipcc` is not a Cray wrapper, so it gets the MPI and GTL flags through
+  `HIPCC_COMPILE_FLAGS_APPEND` / `HIPCC_LINK_FLAGS_APPEND`. Without the GTL library GPU-aware MPI aborts in
+  `MPI_Init`. There is no `mpirun`; the launcher is `srun`.
+- Under `Kokkos_ENABLE_HIP` every module sets `CXX_VISIBILITY_PRESET default` (the fix of §4). Virtual
+  wrapper classes in binding TUs must live in named namespaces.
 
-## 3. Running
+To check on the first day: that Python's `mpi4py` starts with GPU support on. It calls `MPI_Init` before a
+peclet module brings in the GTL library; if it aborts, preload `libmpi_gtl_hsa.so` as `lumi-run.sh` does.
+
+## 3. Running with the container
 
 ```bash
-#SBATCH --partition=standard-g --nodes=1 --gpus-per-node=8 --ntasks-per-node=8 --cpus-per-task=7
-module load LUMI/24.03 partition/G rocm cray-python
-export MPICH_GPU_SUPPORT_ENABLED=1 OMP_NUM_THREADS=7
-cat > select_gpu <<'S'
-#!/bin/bash
-export ROCR_VISIBLE_DEVICES=$SLURM_LOCALID
-exec "$@"
-S
-chmod +x select_gpu
-srun --cpu-bind=mask_cpu:0xfe000000000000,0xfe00000000000000,0xfe0000,0xfe000000,0xfe,0xfe00,0xfe00000000,0xfe0000000000 \
-     ./select_gpu python driver.py
+sbatch --account=project_46XXXXXXX containers/submit/lumi.slurm      # smoke test, one dev-g node
 ```
 
-(The CPU masks are LUMI's documented GCD-to-NUMA mapping; verify against the current LUMI docs.)
-`peclet.flow.execution_space` must print `HIP`.
+[`containers/submit/lumi.slurm`](https://github.com/computational-chemical-engineering/peclet/blob/main/containers/submit/lumi.slurm)
+sets one GCD per rank and LUMI's documented GCD-to-core masks, stops when the ranks do not form one MPI job,
+and then runs `SCRIPT`. `containers/lumi-run.sh` starts one container per rank. It has two MPI modes:
 
-The container route: `containers/hip.def` (ROCm 6.2.4 base, vanilla MPICH) launched through
-`containers/lumi-run.sh`, which binds the host Cray-MPICH + libfabric/cxi + GTL over the
-container's MPICH ABI (`libmpi.so.12`), and `containers/submit/lumi.slurm`. The image builds in CI
-since 2026-09-04 (§4) and is published with the family releases as `peclet-hip:<version>-gfx90a`; pin
-the base ROCm ≤ the host driver's ROCm.
+| `PECLET_LUMI_MPI` | MPI | For |
+|---|---|---|
+| `container` (default) | MPICH 5 with HIP support and the Slingshot library, inside the image | images built from the present `containers/hip.def` (ROCm 7.2.4, based on the LUMI AI Factory `mpich` layer) |
+| `cray` (with `STACK=LUMI/<yy.mm>`) | host Cray-MPICH injected over the image's `libmpi.so.12` | images up to 1.5.0 (ROCm 6.2.4, Ubuntu MPICH without Slingshot support) |
+
+**Scaling numbers** come from `scaling_bench.py` in `peclet-examples/benchmarks/release-1.1.0-scaling`, the driver
+of the published Snellius record; the header of `lumi.slurm` has the command. `benchmarks/profile_mpi_flow.py` is a
+quick test of the communication cost. It fixes the multigrid depth at 4, which cost 81 times more per step than
+the full depth at 384³ cells per GPU on 8 H100s.
 
 ## 4. The former blocker: HIP link error in the nanobind modules (FIXED 2026-09-04)
 
@@ -100,24 +105,20 @@ ld.lld: error: undefined hidden symbol: vtable for std::_Sp_counted_ptr_inplace<
 every module's CMakeLists under `if(Kokkos_ENABLE_HIP)`) makes flow, dem and voro link and install in
 the container build (CI run 33868865327). The same error class then surfaced for core's `amr`
 module and then voro, whose virtual wrapper classes sat in anonymous namespaces (moved to named
-ones). Run 33874788583 then built `peclet-hip.sif` with the whole family. The image is published at
-the next tag; the on-hardware validation of §5 is what remains.
+ones). Run 33874788583 then built `peclet-hip.sif` with the family except `amr`, and images are
+published since 0.7.0. The on-hardware validation of §5 is what remains.
 
 Original diagnosis: nanobind marks the module target `CXX_VISIBILITY_PRESET hidden`; under hipcc the host-side objects
 reference these template vtables as hidden while no object defines them. The same link happens in a
 source build, so this blocks the pip route too. Experiments are ordered in
-[RELEASE.md §8](RELEASE.md#8-phase-g-lumi-package-untested); the first (override the visibility
-preset to `default` on the HIP path) is a two-line CMake change per module and can be tried on a
-LUMI login node in seconds — or without LUMI through the `Containers` workflow (`only=hip`,
-`push=false`).
+[RELEASE.md §8](RELEASE.md#8-phase-g-lumi-package-untested).
 
 ## 5. What "validated on LUMI" will mean
 
-1. `install_lumi.sh` completes; `import peclet.flow` reports `HIP`, `has_mpi True`.
-2. The smoke job (a port of `tools/hpc/smoke_snellius.slurm`): the periodic-sphere permeability is
-   bit-identical at 1 and 8 ranks; dem `step_mpi` conserves the particle count; the 1-rank number
-   agrees with the Snellius/CUDA number to the float tolerance.
-3. One gallery page (`zick-homsy`) re-rendered against the LUMI venv.
-4. `peclet-hip:<family>-gfx90a` pulled from GHCR and the same smoke job run through `lumi-run.sh`.
+1. `install_lumi.sh` completes; `peclet.flow` reports `HIP`, `has_mpi True`, and device MPI buffers.
+2. The smoke test: the periodic-sphere permeability prints the same digits at 1 and 8 ranks; dem `step_mpi`
+   conserves the particle count; the 1-rank number agrees with the Snellius/CUDA number to the float tolerance.
+3. One gallery page (`zick-homsy`) reproduced.
+4. The same smoke test through a published `peclet-hip` image.
 
 Until then, release notes say: *LUMI/HIP — recipe and container image provided, untested on AMD hardware.*
