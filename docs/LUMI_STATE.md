@@ -1,0 +1,111 @@
+# LUMI port and scaling: state
+
+The position of the work to run peclet on LUMI-G (AMD MI250X). Rewritten in place; not a diary. Last rewrite: 2026-12-22.
+The recipe is [LUMI.md](LUMI.md). **This repository is public:** no allocation details, account or project numbers, user
+names or correspondence here. Those are kept in a private file.
+Marks: [LUMI] read on LUMI's pages on 2026-12-22; [inf] inference, not tested.
+
+## 1. Position and next action
+
+- **Nothing has run on AMD hardware.** Scripts and image recipe are ready; all modules compile for `gfx90a` on ROCm 7.2.4.
+- Next, before LUMI access: measure memory per cell and set-up time of `scaling_bench.py` at 384^3 on an NVIDIA GPU (for G4).
+- Next, with access: package A below. No login and no job without the user's go; who may log in is in the private file.
+- The `Containers` and `Site` workflows fail since GitHub's runner moved to Ubuntu 26.04 (Apptainer 1.3.6 does not install).
+
+**Packages, in order.** Each waits for the gates of the one before.
+
+| | Content | Gates |
+|---|---|---|
+| A Port, before the January 2027 upgrade | Release 1.5.0, two routes: source build on `LUMI/25.09`; published 1.5.0 image (ROCm 6.2.4) in mode `cray` | G1 to G6 as far as time allows |
+| B Port again, after the upgrade | Source build on `LUMI/26.03`, new image on ROCm 7.2.4; compare with A | G0 to G6 |
+| C One node | Halo benchmark first: every rank layout, device buffers against host staging. Then profile and compare with H100, 1 to 8 GCDs | G7 |
+| D Weak scaling | Packed bed and Taylor-Green, 384^3 cells per GCD, 1 to 128 nodes, then 256; in steps 1-4, 8-32, 64-128, 256 | G8 to G10 |
+| E Strong scaling | 1.81 Gcells on 4 to 128 nodes, 7.2 Gcells on 16 to 128 nodes | iterations and velocity as in G3 |
+| F Communication | Coarse-grid gather on the device, fewer halo exchanges, rank and network-card placement | results unchanged |
+| G Coupled CFD-DEM | Fluidized bed, 965k to about 10^7 particles | to be written |
+
+Expected step time on a GCD: twice the H100's, from memory bandwidth [inf]: 3.7 s on one GCD, 5.7 s at 32. G5 replaces this.
+Scaling runs write no fields. Nothing on LUMI is backed up.
+
+## 2. Facts that shape the plan
+
+1. **Benchmark:** `scaling_bench.py` in `peclet-examples/benchmarks/release-1.1.0-scaling`, with its bed file `bed_phi0.45_r18_s0.npz`.
+   Not `profile_mpi_flow.py`: it fixes the multigrid depth at 4, which cost 81 times more per step at 8 H100s (179 s against 2.2 s).
+2. **The H100 record has 3 + 10 steps.** Its check on the mean velocity only holds between runs with the same number of steps.
+3. **GPU-aware MPI is off unless asked for:** the detection knows only OpenMPI. The scripts set `PECLET_CORE_GPU_AWARE_MPI=1`.
+4. **A reference must state its transport.** On Snellius the 2x2 layout is slow with device buffers ([SNELLIUS.md](SNELLIUS.md), rows G1
+   and G5): 2,559 against 112 ms per step with host staging on 4 A100s, same result.
+5. **The largest grid in our scaling records is 1.81 Gcells, below 2^31 = 2.15 Gcells.** 64 GCDs is the first rung above it (G9).
+6. **Memory per cell was never recorded.** 64 GB for 384^3 cells is about 1,130 bytes per cell. Fallback 320^3.
+7. `main` is compiled for HIP only on a version tag or by a manual run of `Containers`.
+8. The DEM has CUDA-only fast paths for one GPU. HIP takes the general path, about 3,300 kernel launches per step at 25k particles
+   (11 ms on NVIDIA); its cost on AMD is unknown.
+
+## 3. What the January upgrade changes [LUMI]
+
+After it: system ROCm 7.2.4 with matching driver, default programming environment 26.03, cray-mpich 9.1.0, GCC 14 only, SUSE 15 SP7,
+newer Slurm. Removed: programming environments 23.09 and 24.03, GCC 12 and 13, the old containers in `/appl/local/containers`.
+
+| Stack | ROCm | Extra setting |
+|---|---|---|
+| `LUMI/26.03` | 7.0.3 (installed by LUMI) | none |
+| `LUMI/26.04` | 7.2.4 (system) | `HSA_ENABLE_IPC_MODE_LEGACY=1` for GPU codes with MPI |
+
+Before 11 January: 25.03 or 25.09 is LUMI's advice; the preview containers `ccpe/26.03-noRocm-SP7-LUMI` and
+`ccpe/26.03-rocm-7.2.4-SP7-LUMI` give the new environment.
+
+## 4. Scripts and image (repaired 2026-12-22, `05c1a28`, `3639e19`)
+
+| File | Now |
+|---|---|
+| `containers/hip.def` | ROCm 7.2.4 on the AI Factory `mpich` layer (pinned tag); MPI with GPU and Slingshot support inside the image; `amr` added |
+| `containers/lumi-run.sh` | Mode `container` (default) uses that MPI. Mode `cray` injects the host Cray MPICH, for images up to 1.5.0; it stops if the host libraries are missing |
+| `containers/submit/lumi.slurm` | GPU and core binding, check that the ranks form one MPI job, device buffers on and printed, any script; header has the `scaling_bench.py` command |
+| `tools/hpc/install_lumi.sh` | Stack as a parameter (default `LUMI/26.03`; `LUMI/25.09` for January; 25.03 needs `LUMI_ROCM`), build in `/tmp`, three files kept on `/project` |
+| `docs/LUMI.md`, `docs/containers.md`, `containers/README.md`, `docs/RELEASE.md` section 8 | Billing, partitions, stacks, published images corrected; still "untested on AMD" |
+
+Checked on the workstation: all nine modules of current `main` compile and link for gfx90a on ROCm 7.2.4; launcher and the head of the install
+script with stand-ins for the LUMI modules. **Can only be tested on LUMI:** any import or run (no AMD GPU here), MPI in the image (it
+has the Slingshot provider only), the Cray link flags for `hipcc`, `cray-mpich-abi` as the source of `libmpi.so.12`, and `mpi4py`
+with GPU support in the source build (it may need `libmpi_gtl_hsa.so` preloaded, as the launcher does).
+January: the new image does not fit the old driver, so test the published 1.5.0 image in mode `cray`, and the source build on 25.09.
+
+LUMI AI Factory images: Ubuntu 24.04, ROCm 7.2.4, their own MPICH 5.0.2 and network library, built in layers (rocm, libfabric, mpich,
+then PyTorch). They lie on LUMI under `/appl/local/laifs/containers/` and, all layers, on Docker Hub (`lumiaifactory/lumi-multitorch`). Whether the HSA setting matters with their MPICH is unknown.
+
+## 5. Gates (written before any run; a miss is recorded as a miss)
+
+| Gate | Pass criterion | Result |
+|---|---|---|
+| G0 HIP compile of the chosen version on ROCm 7 | all modules link; import works | links: PASS 22 Dec (local, `main`); GitHub build 51081848705 FAILED before our recipe (Apptainer 1.3.6 does not install on the new Ubuntu 26.04 runner; repair waits for the user); import needs LUMI |
+| G1 Install, each route | `execution_space` = HIP, `has_mpi` true, log shows device buffers when asked for | open |
+| G2 Small sphere array, 1 and 8 GCDs | identical printed permeability (as in the Snellius smoke test); DEM particle count unchanged | open |
+| G3 Bed of 1,043 spheres, 384^3 | mean velocity within 1e-10 relative of the reference of the same version and step count, for all rank counts; steady k/R^2 = 0.01712242 | open |
+| G4 Memory, 384^3 on one GCD | peak at most 58 GB of 64 GB; else 320^3 for all runs | open |
+| G5 Step time, one GCD, bed | at most 5.5 s (expected 3.7 s; H100 1.84 s). Above it: tune before scaling | open |
+| G6 Zick and Homsy case; same smoke test in the container | gallery reference reproduced to its stated tolerance; container result equal to the source build | open |
+| G7 Halo benchmark, all layouts of 2, 4, 8 GCDs and 2 nodes | no layout slower than 2 times host staging; otherwise host staging for that case, stated in every table | open |
+| G8 Weak scaling up to 4 nodes (32 GCDs) | weak efficiency at least 50 % (Snellius: 64 % bed, 73 % Taylor-Green); pressure iterations 29.7 +/- 1, at most 33 | open |
+| G9 First rung above 2^31 cells (8 nodes, 64 GCDs) | G3 velocity check and G8 iterations hold | open |
+| G10 Before 256 nodes | G3 check holds at 128 nodes; budget left for both runs and one repeat; the user's go | open |
+
+Every run records iterations, mean velocity, transport, module versions and GPU-h used.
+Reference to beat: the current H100 record is release 1.1.0. A fair comparison needs the same version on both machines (section 6).
+
+## 6. Choices and open questions
+
+- Source build on `LUMI/26.03` (ROCm 7.0.3, no workaround) rather than 26.04; the image on ROCm 7.2.4 from the AI Factory layer rather
+  than our own base with injected Cray MPICH. Package B tests both.
+- Package A uses release 1.5.0, the last version published for HIP. **Open (user):** which version to freeze for the benchmarks, and a
+  new H100 reference with it.
+- Unknown: which container ROCm versions the 7.2.4 driver supports; the ROCm of `LUMI/25.03` and the driver before the upgrade; whether
+  the 2x2 slowdown of Snellius occurs with Cray MPICH or MPICH 5.
+
+## 7. Sources
+
+[January 2027 update](https://lumi-supercomputer.github.io/LUMI-training-materials/User-Updates/Update-202701/) ·
+[AI agent guide](https://docs.lumi-supercomputer.eu/development/ai-tools/ai-agent-guide/) ·
+[partitions](https://docs.lumi-supercomputer.eu/runjobs/scheduled-jobs/partitions/) ·
+[binding](https://docs.lumi-supercomputer.eu/runjobs/scheduled-jobs/distribution-binding/) ·
+[AI Factory images](https://docs.lumi-supercomputer.eu/laif/software/ai-environment/). Read the agent guide before any login.
+Related: [DECOMPOSITION_AND_MULTIGRID.md](DECOMPOSITION_AND_MULTIGRID.md), [SCALING_ISSUES.md](SCALING_ISSUES.md).
