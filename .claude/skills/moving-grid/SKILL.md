@@ -1,6 +1,6 @@
 ---
 name: moving-grid
-description: Resume or orchestrate the M7 "moving grid" branch — two-phase flow on a grid of convex (power) cells that may move, with flux across like facets, material interface facets and facet surface energy (also called the ALE or moving covolume variant). Use whenever the user asks to continue, plan, delegate, gate or report on that branch, or mentions ALE_STATE.md, FABLE_ALE_FORMULATION.md or the pilots/fable probes. Not for the particle formulation NHV-W, which another session orchestrates.
+description: Resume or orchestrate the M7 "moving grid" branch — two-phase flow on a grid of convex (power) cells that may move, with flux across like facets, material interface facets and facet surface energy (also called the ALE or moving covolume variant). Use whenever the user asks to continue, plan, delegate, gate or report on that branch, or mentions ALE_STATE.md, FABLE_ALE_FORMULATION.md or the pilots/fable probes. Not for the particle formulation NHV-W, which has its own skill, nhv-w.
 ---
 
 # Moving-grid branch: how to orchestrate it
@@ -62,7 +62,7 @@ Choose by risk, not size. When specified work and engineering are a close call, 
 ## Closing a milestone
 - Rewrite `ALE_STATE.md` in place (one screen). Append a dated entry to `DECISIONS_LOG.md` (decision, rejected
   alternative, reason, evidence path). Update `FABLE_ALE_FORMULATION.md` only if the equations changed.
-- Commit named paths in the hub and push. Tell session `voronoi` only when shared code or its work is affected.
+- Commit named paths in the hub and push. Note it in `STATE.md` (NHV-W) when shared code or that work is affected.
 - Report to Frank in short physics-language prose with numbers; questions for him carry a default.
 
 ## What needs Frank, and what does not

@@ -1,6 +1,6 @@
 ---
 name: nhv-w
-description: Resume or orchestrate M7 NHV-W — the Lagrangian power-cell two-phase particle method in peclet.voro (generators with mass, OT-held volumes, facet capillary energy E_Γ, offset binding U_b, gauge G⁗, variants F and R). Use whenever the user asks to continue, plan, delegate, gate or report on NHV-W, the binding/statics/gauge work orders (BD*, ST*, G*, T1/T2), or mentions work/M7/STATE.md, EQUATIONS.md or the m7* voro branches. Not for the moving-grid (ALE) branch, which session voronoi_fable orchestrates.
+description: Resume or orchestrate M7 NHV-W — the Lagrangian power-cell two-phase particle method in peclet.voro (generators with mass, OT-held volumes, facet capillary energy E_Γ, offset binding U_b, gauge G⁗, variants F and R). Use whenever the user asks to continue, plan, delegate, gate or report on NHV-W, the binding/statics/gauge work orders (BD*, ST*, G*, T1/T2), or mentions work/M7/STATE.md, EQUATIONS.md or the m7* voro branches. Not for the moving-grid (ALE) branch, which has its own skill, moving-grid.
 ---
 
 # NHV-W: how to orchestrate it
@@ -33,7 +33,7 @@ own turns and you read logs only by their verdict line.
 
 ## Closing a milestone
 Rewrite STATE.md in place; append to DECISIONS_LOG.md; update EQUATIONS.md if the equations or status changed; named
-paths, push. Tell `voronoi_fable` when results bear on its Appendix B or shared headers. Report to Frank briefly, with
+paths, push. Note it in `ALE_STATE.md` when results bear on the moving-grid branch (paper Appendix B, shared headers). Report to Frank briefly, with
 numbers; questions carry a default.
 
 ## What needs Frank
