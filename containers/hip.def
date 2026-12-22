@@ -42,11 +42,12 @@ From: docker.io/lumiaifactory/lumi-multitorch:mpich-u24r72f21m50t213-20261203_15
     export PATH=/opt/rocm/bin:$PATH
     export KOKKOS_ARCH="${KOKKOS_ARCH:-AMD_GFX90A}"   # MI250X
     export CXX=hipcc
+    export CMAKE_PREFIX_PATH=/opt/rocm                # rocprim, which rocthrust (a Kokkos dependency) needs
 
     cd /opt/peclet
     tools/bootstrap_deps.sh lumi-hip
 
-    PREFIX=/opt/peclet/extern/install/lumi-hip
+    PREFIX=/opt/peclet/extern/install/lumi-hip:/opt/rocm
     # mpi4py from source, so that it links the container's MPICH like the modules below.
     $PIP --no-binary=mpi4py mpi4py
 

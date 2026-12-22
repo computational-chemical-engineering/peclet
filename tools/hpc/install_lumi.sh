@@ -82,6 +82,8 @@ python3 -m venv --clear --system-site-packages "$VENV"
 source "$VENV/bin/activate"
 pip install --no-cache-dir -U pip wheel nanobind numpy scipy matplotlib scikit-build-core hatchling
 
+# rocthrust (a Kokkos dependency) finds rocprim only through the prefix path.
+export CMAKE_PREFIX_PATH="${ROCM_PATH:?the rocm module sets no ROCM_PATH}"
 KOKKOS_ARCH=AMD_GFX90A tools/bootstrap_deps.sh lumi-hip
 PREFIX="$SUITE/extern/install/lumi-hip"
 
@@ -89,7 +91,7 @@ PREFIX="$SUITE/extern/install/lumi-hip"
 # peclet-core = pure-Python shell over peclet.geom + peclet.halo (warns since 1.3.1, gone in 2.0.0);
 # geom needs neither Kokkos nor MPI; amr always links MPI + Kokkos (no define). See install_snellius.sh.
 PYINC=$(python3 -c 'import sysconfig; print(sysconfig.get_config_var("INCLUDEPY"))')
-export CMAKE_PREFIX_PATH="$PREFIX"
+export CMAKE_PREFIX_PATH="$PREFIX:$ROCM_PATH"
 export CMAKE_ARGS="-DPython_EXECUTABLE=$VENV/bin/python -DPython_INCLUDE_DIR=$PYINC -DMPIEXEC_EXECUTABLE=$(which srun) -DCMAKE_CXX_COMPILER=hipcc"
 wheel() { local d="$1"; shift; echo "== pip wheel $d $*"; pip wheel --no-deps --no-build-isolation -w "$WHEELS" "$@" "$d"; }
 wheel ./morton

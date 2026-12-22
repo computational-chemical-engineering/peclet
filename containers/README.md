@@ -81,6 +81,8 @@ Notes / gotchas:
 - **GTL (mode `cray`).** The GPU transport library is built against the host ROCm. `lumi-run.sh` preloads it,
   because `mpi4py` starts MPI before a peclet module could bring it in. With the ROCm 7.2 of `LUMI/26.04` it also
   needs `HSA_ENABLE_IPC_MODE_LEGACY=1` (set by `lumi.slurm`).
+- **Not usable off LUMI.** The MPI in the image has only the Slingshot network provider: elsewhere `MPI_Init` fails
+  with "getinfo failed", and importing a GPU module without an AMD GPU aborts. Both are expected.
 - **Bind list.** `PECLET_LUMI_BIND` replaces the list of bound host paths.
 
 ## Snellius / other HPC notes
