@@ -8,7 +8,8 @@ Marks: [LUMI] read on LUMI's pages on 2026-12-22; [inf] inference, not tested.
 ## 1. Position and next action
 
 - **Nothing has run on AMD hardware.** Scripts and image recipe are ready; all modules compile for `gfx90a` on ROCm 7.2.4.
-- Next, before LUMI access: measure memory per cell and set-up time of `scaling_bench.py` at 384^3 on an NVIDIA GPU (for G4).
+- **Release 1.5.0 needs too much memory for 384^3 cells on one GCD** (fact 6). A small change in `flow` solves it; prototype tested,
+  not landed (user's decision). Without it: 320^3 per GCD, which changes every comparison with the H100 record.
 - Next, with access: package A below. No login and no job without the user's go; who may log in is in the private file.
 - `Containers` and `Site` are pinned to `ubuntu-24.04` (`3ec1361`): Apptainer 1.3.6 does not install on 26.04.
 
@@ -29,14 +30,27 @@ Scaling runs write no fields. Nothing on LUMI is backed up.
 
 ## 2. Facts that shape the plan
 
-1. **Benchmark:** `scaling_bench.py` in `peclet-examples/benchmarks/release-1.1.0-scaling`, with its bed file `bed_phi0.45_r18_s0.npz`.
+1. **Benchmark:** `scaling_bench.py` in `peclet-examples/benchmarks/release-1.1.0-scaling`, with the bed file `bed_phi0.45_r18_s0.npz` (fact 6).
    Not `profile_mpi_flow.py`: it fixes the multigrid depth at 4, which cost 81 times more per step at 8 H100s (179 s against 2.2 s).
 2. **The H100 record has 3 + 10 steps.** Its check on the mean velocity only holds between runs with the same number of steps.
 3. **GPU-aware MPI is off unless asked for:** the detection knows only OpenMPI. The scripts set `PECLET_CORE_GPU_AWARE_MPI=1`.
 4. **A reference must state its transport.** On Snellius the 2x2 layout is slow with device buffers ([SNELLIUS.md](SNELLIUS.md), rows G1
    and G5): 2,559 against 112 ms per step with host staging on 4 A100s, same result.
 5. **The largest grid in our scaling records is 1.81 Gcells, below 2^31 = 2.15 Gcells.** 64 GCDs is the first rung above it (G9).
-6. **Memory per cell was never recorded.** 64 GB for 384^3 cells is about 1,130 bytes per cell. Fallback 320^3.
+6. **Memory, measured 2026-12-22** on an RTX 5080 (release 1.5.0, `scaling_bench.py`, 1 rank, bed at 96^3 to 192^3, peak from NVML),
+   extrapolated to larger grids; a GCD has 64 GiB:
+
+   | Cells per GPU | release 1.5.0 | with the prototype |
+   |---|---|---|
+   | 320^3 | 49 to 52 GiB | 27 GiB |
+   | 352^3 | 65 to 69 GiB | 36 GiB |
+   | 384^3 | 84 to 89 GiB | 46 GiB |
+
+   Half of the memory (840 of 1,682 bytes per cell at 160^3) is the cut-cell overlay of the momentum equation, allocated for every cell
+   (`maxCut = nx*ny*nz`, `flow_ibm_core.hpp`), also without solids. The bed uses 13 % of it at 192^3. Prototype: count the cut cells first,
+   then allocate that number plus 10 %. Bed 96^3 and 192^3 and Taylor-Green 192^3: mean value, divergence and iterations identical to the
+   last digit; largest run 240^3 (12.4 GiB). Not tested: several ranks, moving solids, load balancing, HIP.
+   The bed file is not under version control: sha256 `4a230704462ec7b4...`, copies in `peclet-examples/benchmarks/momentum-solver/`.
 7. `main` is compiled for HIP only on a version tag or by a manual run of `Containers`.
 8. The DEM has CUDA-only fast paths for one GPU. HIP takes the general path, about 3,300 kernel launches per step at 25k particles
    (11 ms on NVIDIA); its cost on AMD is unknown.
@@ -81,7 +95,7 @@ then PyTorch). They lie on LUMI under `/appl/local/laifs/containers/` and, all l
 | G1 Install, each route | `execution_space` = HIP, `has_mpi` true, log shows device buffers when asked for | open |
 | G2 Small sphere array, 1 and 8 GCDs | identical printed permeability (as in the Snellius smoke test); DEM particle count unchanged | open |
 | G3 Bed of 1,043 spheres, 384^3 | mean velocity within 1e-10 relative of the reference of the same version and step count, for all rank counts; steady k/R^2 = 0.01712242 | open |
-| G4 Memory, 384^3 on one GCD | peak at most 58 GB of 64 GB; else 320^3 for all runs | open |
+| G4 Memory, 384^3 on one GCD | peak at most 58 GB of 64 GB; else 320^3 for all runs | 1.5.0: MISS (90 GB or more, extrapolated); with the prototype 49 GB (extrapolated); LUMI run open |
 | G5 Step time, one GCD, bed | at most 5.5 s (expected 3.7 s; H100 1.84 s). Above it: tune before scaling | open |
 | G6 Zick and Homsy case; same smoke test in the container | gallery reference reproduced to its stated tolerance; container result equal to the source build | open |
 | G7 Halo benchmark, all layouts of 2, 4, 8 GCDs and 2 nodes | no layout slower than 2 times host staging; otherwise host staging for that case, stated in every table | open |
