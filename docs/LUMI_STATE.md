@@ -65,7 +65,8 @@ suite; every release publishes package and image under the same version. Publish
    Half of the memory (840 of 1,682 bytes per cell at 160^3) is the cut-cell overlay of the momentum equation, allocated for every cell
    (`maxCut = nx*ny*nz`, `flow_ibm_core.hpp`), also without solids. The bed uses 13 % of it at 192^3. Since `flow` b1443ea it holds the
    number of cut cells plus 10 %, and grows when a solid moves. Bed on the RTX 5080: 6,446 to 3,542 MiB at 160^3, 10,754 to 5,714 MiB at
-   192^3. Fields bit for bit the same on 1 to 8 ranks, host and CUDA, with moving solids and load balancing. Not tested: HIP; 384^3.
+   192^3. Fields bit for bit the same on 1 to 8 ranks, host and CUDA, with moving solids and load balancing. Not tested: HIP; 384^3;
+   the coupled CFD-DEM drivers (before package G: one coupled case against the previous `flow`, 6e0aa07).
    The bed file is not under version control: sha256 `4a230704462ec7b4...`, copies in `peclet-examples/benchmarks/momentum-solver/`.
 7. `main` is compiled for HIP only on a version tag or by a manual run of `Containers`.
 8. The DEM has CUDA-only fast paths for one GPU. HIP takes the general path, about 3,300 kernel launches per step at 25k particles
