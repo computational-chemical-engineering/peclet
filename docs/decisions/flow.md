@@ -3970,6 +3970,23 @@ Do not reverse an entry here without recording a new decision that supersedes it
 
 ---
 
+### A scalar geometry sample within 1e-9 h of the wall is solid
+- area: flow
+- source: flow doc/scalar_ibm_design.md §2.2, Amendment A4; tests scalar_cutcell_face_walls{,_np2,_np4}; flow a8912ca
+- decided: 2026-12-23 (USER, Desk card flow-scalar-fixes-land, option A)
+- status: settled
+- amends: "The scalar unknown sets follow the snapped apertures; κ = 0 ⇒ all apertures 0 by the strict-sign rule" (the strict-sign rule
+  stays for every sample farther from the wall)
+- decision: every corner, face-centre and cell-centre sample of the SCALAR geometry with |φ| < 1e-9 h (h = smallest spacing) enters as
+  −1e-9 h. Momentum and pressure geometry are not touched. Solids one cell thick are not supported for scalars with flow.
+- rejected: the snap to the fluid side (a one-cell plate would hold gas on both sides in one unknown and leak by diffusion); coupling the
+  facet to the solid neighbour's row (writes to another cell or rank, and does not cure Dirichlet walls); shifting the wall (changes every
+  result)
+- why: a wall on, or within about 1e-14 h of, a plane of cell faces was dropped without a warning: on 29 nominally aligned grids the
+  conjugate wall was lost 29 times, Dirichlet and Robin 15 times each; now 0. All values printed by the 24 scalar gates are unchanged.
+
+---
+
 ### ScalarMG coarsens the surrogate with rediscretized coarse FACES and variational coarse WALL terms: the plain average of the level-0 terms at the FINE probe distance (Amendment A1)
 - area: flow
 - source: flow doc/scalar_ibm_design.md §5.2 Amendment A1, §5.3, §12 entry 7; doc/scalar_ibm_log.md WO-4, WO-4 completion; commits c1e312e (RAP evidence), 03435df, 35e183d; `tests/study/scalar_ibm/mg_coarse_wall.py`

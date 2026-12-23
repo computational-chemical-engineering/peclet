@@ -156,6 +156,12 @@ All notable changes to the peclet suite are documented here. The format is based
 
 #### Fixed
 
+- **Cut-cell scalars (`cutcell=True`): a flat wall on a plane of cell faces is no longer lost.** Round-off decided whether it carried any
+  flux, without a warning (flow 1.4.0). Samples within 1e-9 of a cell from the wall now count as solid; a census value and one warning
+  report any wall that carries no flux.
+- **Cut-cell scalars: solid cells keep their body after `redistribute()` / a rebalance**; before, uncut cells got the properties of body 0.
+- **Cut-cell scalar read-outs raise after a rebalance or a new geometry** until the next advance or steady solve; before, they returned
+  values of the old operator and could corrupt memory. *Behaviour change.*
 - **MPI, communication-avoiding momentum sweeps: a mid-run stencil rebuild now re-exchanges the
   stencil ring.** A call that rebuilds the momentum stencils during a run (`set_dt`, `set_rho`,
   `set_mu`, ...) did not re-exchange the CA stencil and mask ghost ring, so at np > 1 the next sweeps
