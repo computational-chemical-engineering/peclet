@@ -43,10 +43,11 @@ All notable changes to the peclet suite are documented here. The format is based
   static geometry (`rebuild_geometry()` after a new instance transform) and static cell forces. Everything else is refused by name: `SolverColocated`, advection, VoF, variable properties, porous continuity, drag,
   domain boundary conditions, the ghost projection or fluid-only constraint, the non-incremental scheme, moving instances, phase change
   or a divergence source, `set_superficial_velocity`. `solve` also refuses when density, viscosity, dt, the geometry, the wall slip, the
-  momentum stencil or the partition changed since `set_region`. Held data with a net flux into a closed component is reported as
+  momentum stencil or the partition changed since `set_region`. A refused call leaves the Solver's u, v, w, p as they were. Held data with a net flux into a closed component is reported as
   `'inconsistent'` and the input is returned. Tuning setters and the set-up record: `SteadyStokes.diagnostics`. Guide: `doc/steady_stokes.md`.
-  *Convergence:* 30 to 70 iterations is usual, but some regions of a dense cube bed need a longer restart: one of 6.9e5 unknowns took 1393
-  iterations with `restart=40` and 123 with `restart=63`. `result.reason` says `'max_iterations'` when the solve stopped at `max_iter`.
+  *Convergence:* 30 to 70 iterations is usual, but some regions of a dense cube bed, with a part connected only through gaps thinner than
+  a cell, converge very slowly: 3 of 54 closed regions stopped at 400 iterations. A longer restart helped one of them (6.9e5 unknowns:
+  1393 iterations with `restart=40`, 123 with `restart=63`), not all. `result.reason` says `'max_iterations'` when the solve stopped at `max_iter`.
 - **`diagnostics.steady_residual(u, v, w, p)`**: the residual of those steady equations for given fields (internal units, developer tier). It
   rebuilds the momentum stencil at every call, so a mode that was on earlier and is off now (implicit advection, variable viscosity or
   density, porous continuity, a stopped wall) leaves nothing behind in the residual or in `SteadyStokes`.
