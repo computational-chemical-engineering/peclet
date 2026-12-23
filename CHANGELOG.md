@@ -177,6 +177,58 @@ All notable changes to the peclet suite are documented here. The format is based
 
 #### Fixed
 
+- **Fix (momentum stencil after a mode is switched off):** the constant-coefficient steps that followed
+  `set_property_mode('constant')`, `set_density_mode('constant')`, `set_porous_continuity(False)` or switching
+  implicit advection off kept solving with the last mode's stored momentum stencil until the next `set_dt` /
+  `set_mu` (16^3 test cases: velocity or pressure off by 0.3 % to order 1 after 5 steps). The stencil is now rebuilt at the first
+  such step (flow e0bdb0e). Runs that never switch a mode off are bit-identical to before. Falsifier ctest
+  `operator_mode_switch_off` (flow 013c994).
+- **Fix (pressure operator after a mode is switched off):** `set_density_mode('constant')` and
+  `set_porous_continuity(False)` left the mode's face coefficients in the pressure multigrid, so later steps projected
+  with the wrong operator (sphere, density about 3 times the reference: the velocity diverged within 20 steps). The first projection after
+  the switch now restores the constant-density operator and drops the mode's Chebyshev bounds (flow 481c61d). Runs that
+  never switch are bit-identical. ctest `pressure_operator_switch_off`, also at np 2.
+- **Fix (viscosity set after the geometry, domain walls without a solid):** a `set_mu` after `set_pressure_geometry` kept
+  the old wall friction (test channel: mean u 0.0037 instead of 0.0053), and in a physical domain a first `set_dt` after
+  the geometry gave a wrong wall drag (velocity 53 times too large in the test). The stored wall terms are now rebuilt
+  when the viscosity or the unit scales change (flow b9874e3). Runs that set both before the geometry are bit-identical. ctest
+  `late_viscosity_wall_fold`.
+- **Fix (outflow backflow stabilization in Stokes flow past a solid):** the term that `set_backflow_stabilization` adds
+  for reversed outlet flow (default beta 0.2) stayed in the stored momentum operator and was added again every step
+  and every outer iteration, so the reversed velocity at the outlet decayed (test: outlet minimum -0.148 / -0.063 /
+  -0.022 at steps 10 / 100 / 800; now steady at -0.416). It is now added once (flow 5fcdf93). Single-phase
+  Navier-Stokes runs and runs without reversed outlet flow are bit-identical; VoF or variable-density runs with reversed outlet flow
+  and more than one outer iteration change too. ctest `backflow_term_once`.
+- **Fix (drag ignored with an explicit velocity multigrid):** with domain walls, a solid and advection,
+  `set_velocity_solver('multigrid')` together with `enable_drag` solved without the drag and without the implicit
+  advection (test: mean u 5.35e-2 instead of 1.72e-4); with variable density the same combination gave NaN. It now gives the
+  'gauss_seidel' result, which is the solver that runs there (flow 37d99be). ctest `drag_velocity_solver`.
+- **Fix (velocity multigrid kept from an earlier setup):** choosing `set_velocity_solver('multigrid')` after the first
+  step, a new geometry, or a rebalance (also with the default solver, when it selects multigrid) used the hierarchy of
+  the old setup and crashed. It is now rebuilt (flow 0e88ccf). ctest `velocity_mg_rebuild`, also at np 2.
+- **Fix (geometry or variable viscosity set before the first `set_dt`, physical domain):** the wall velocity of a moving body
+  and the default viscosity field of `set_property_mode('variable')` kept the old time unit (tests: max|u| 88 instead
+  of 0.69, and 9.0e-4 instead of 0.108). Both now follow the units fixed by the first `set_rho` / `set_dt` (flow 01b891c, 6a88470);
+  the default viscosity field still ignores a `set_mu` made after the mode is chosen (open). Runs that call `set_dt` first are
+  unchanged. `field_view('mu')` of that default field before the scales are fixed now raises an error. ctest `late_time_unit`.
+- **Fix (ghost projection switched off after the geometry):** `set_ghost_projection(False)` or another collocated scheme
+  after the geometry kept the ghost projection's binary face openness (staggered: the run diverged; collocated: velocity
+  off by 2 %, divergence 3e-2). The geometric openness is now restored (flow 61d0a0c). ctest `ghost_projection_off`.
+- **Fix (explicit velocity multigrid with walls and no solid):** drag, variable density and implicit advection were
+  dropped from the momentum solve (test with drag: mean u 7.4e-2 instead of 2.0e-4; the lid-driven cavity converged to a wrong
+  state). On the staggered grid these runs now give the 'gauss_seidel' result, which is the solver that runs there; on the
+  collocated grid with walls and no solid, selecting 'multigrid' still turns implicit advection off (open) (flow 0627383). ctest
+  `velocity_mg_walls_fallback`.
+- **Fix (dynamic contact angle in a physical domain):** `mu_liquid` kept the time unit in force at the call and `sigma` was never
+  converted, so the capillary number of the contact line was wrong. **Results change** for physical-domain runs that
+  pass `sigma`, or that call `set_contact_angle_dynamic` before the first `set_rho` or `set_dt` (flow 9f25b03).
+- **Fix (body owners after a rebalance):** the deprecated `hydro_force_torque` returned zeros after a rebalance that changed the block
+  size, and used the wrong owners after a move to a block of the same size (flow 9dabaac). Exact wall crossings taken from the
+  scene (`diagnostics.set_exact_crossings_from_scene`) are not carried over a rebalance (open).
+- **Fix (collocated variable density or VoF, automatic fallback from
+  the ghost projection):** the fallback kept the binary face openness. **Results change** for collocated runs that stay in variable
+  density or VoF, with aperture order 1, cut faces and no solid cell centre (the probe runs at the default order 2 are bit-identical): max u by 5e-6 to 8e-5 relative, div/u from about 1e-3 to 1e-13
+  (flow c967a43). ctest `ghost_fallback_openness`.
 - **Cut-cell scalars (`cutcell=True`): a flat wall on a plane of cell faces is no longer lost.** Round-off decided whether it carried any
   flux, without a warning (flow 1.4.0). Samples within 1e-9 of a cell from the wall now count as solid; a census value and one warning
   report any wall that carries no flux.
