@@ -1,6 +1,6 @@
 # LUMI port and scaling: state
 
-The position of the work to run peclet on LUMI-G (AMD MI250X). Rewritten in place; not a diary. Last rewrite: 2026-12-22.
+The position of the work to run peclet on LUMI-G (AMD MI250X). Rewritten in place; not a diary. Last rewrite: 2026-12-23.
 The recipe is [LUMI.md](LUMI.md). **This repository is public:** no allocation details, account or project numbers, user
 names or correspondence here. Those are kept in a private file.
 Marks: [LUMI] read on LUMI's pages on 2026-12-22; [inf] inference, not tested.
@@ -27,6 +27,22 @@ Marks: [LUMI] read on LUMI's pages on 2026-12-22; [inf] inference, not tested.
 
 Expected step time on a GCD: twice the H100's, from memory bandwidth [inf]: 3.7 s on one GCD, 5.7 s at 32. G5 replaces this.
 Scaling runs write no fields. Nothing on LUMI is backed up.
+
+## 1a. End goal (user, 2026-12-23): a LUMI package that other researchers can use
+
+Someone with a LUMI project takes the package from GitHub and runs peclet with very easy instructions. Source in one folder `lumi/` of the
+suite; every release publishes package and image under the same version. Published after package D, not before the January upgrade.
+
+| Part | What it does |
+|---|---|
+| `setup <project>` | checks project and space, fetches the ready image of this version. For most users |
+| `build [version or main]` | builds the newest or a chosen version on LUMI from source, as a batch job, with the settings we measured to be fastest |
+| `submit <script or check> [--nodes N --time T --use image/build]` | same command for both; sets partition, GPUs, cores and MPI; shows the maximum GPU-hours before submitting |
+| `check` | known answers on 1 and 8 GCDs: PASS or FAIL; prints the step time next to our reference, so a slow installation is noticed |
+| examples, one page of instructions | packed bed, packing, fluidized bed, restart of a long run; number of GPUs to choose, common errors, how to cite |
+
+**The container may not limit performance** (user): G11 decides. The build recipe is public and supported, not only for developers.
+`build` starts from `tools/hpc/install_lumi.sh`: in `/tmp`, kept as one packed file, so no Python files on the shared file systems.
 
 ## 2. Facts that shape the plan
 
@@ -102,6 +118,8 @@ then PyTorch). They lie on LUMI under `/appl/local/laifs/containers/` and, all l
 | G8 Weak scaling up to 4 nodes (32 GCDs) | weak efficiency at least 50 % (Snellius: 64 % bed, 73 % Taylor-Green); pressure iterations 29.7 +/- 1, at most 33 | open |
 | G9 First rung above 2^31 cells (8 nodes, 64 GCDs) | G3 velocity check and G8 iterations hold | open |
 | G10 Before 256 nodes | G3 check holds at 128 nodes; budget left for both runs and one repeat; the user's go | open |
+| G11 Image against source build, same version, bed and Taylor-Green, 1 GCD, 1 node, 4 nodes, 3 repetitions | image at most 3 % slower per step, at every size. Otherwise: find the cause (MPI, ROCm, compiler flags), try the host's MPI in the image; if it stays slower, `build` becomes the advised route for large runs and the instructions give the difference | open |
+| G12 Package, tried by someone who does not know peclet, with their own project | `check` passes within 30 minutes of own time, using the instructions page only | open |
 
 Every run records iterations, mean velocity, transport, module versions and GPU-h used.
 Reference to beat: the current H100 record is release 1.1.0. A fair comparison needs the same version on both machines (section 6).
