@@ -4783,12 +4783,15 @@ Do not reverse an entry here without recording a new decision that supersedes it
   S1 9b75144, S2 9cb691a; landed flow 9cb691a (2026-10-25). Evidence: `bubble_column_perf/validation/`
   `FULLSTRESS_REPORT.md`, `REVIEW_FULLSTRESS.md`, `FULLSTRESS_FIXES_HANDOFF.md`, `wo7/`, `fsfix/`
 - decided: 2026-10-22 (design); default 2026-10-23, USER: "yes: full stress becomes default." (Q1); solids
-  excluded from AUTO 2026-10-25 (coordinator, on reviewer finding B1 and its decisive check).
+  excluded from AUTO 2026-10-25 (coordinator, on reviewer finding B1 and its decisive check)
+  (superseded 2026-12-13 by the excess-rule entry).
   status: settled. Default `set_viscous_stress("auto")` = full on the staggered Solver when μ is variable,
-  the face mean arithmetic, momentum not porous, no scene moving and no immersed solid; else laplacian with a
+  the face mean arithmetic, momentum not porous and no scene moving (cut-cell solids included since 2026-12-22, entry "Full stress next to
+  immersed solids"); else laplacian with a
   one-time stderr notice. Explicit `"full"` stays allowed with solids. `"laplacian"` reproduces earlier
   numbers. WO-5 G5 MISSED its pre-registered band (d/h 40 Re 21.888 > 21.7; 2026-10-23); the user set the
-  default regardless. OPEN: the cut-cell repair of the transpose flux (architect item).
+  default regardless. CLOSED 2026-12-13: the cut-cell repair of the transpose flux is the
+  near-wall excess rule (entry "Full stress next to immersed solids").
 - quote: |
     The Laplacian form ∇·(μ∇u) imposes [μ∂ₙu]=0 instead of [μ(∇u+∇uᵀ)n]=0: an h-independent interface
     force. Hadamard–Rybczynski at κ=0.1: drag 3.5 vs 4.18 πμUR → +19.5 % rise velocity; case A measured
@@ -4996,8 +4999,9 @@ Do not reverse an entry here without recording a new decision that supersedes it
 - decided: 2026-10-31 (design, 'averaged' default pending gates); default 2026-11-04, USER: "sharp
   should be the default" (setter on the public tier, coordinator, unopposed)
 - status: settled. `set_vof_viscous_interface("auto")` = sharp on the staggered Solver when VoF is on,
-  μ = LinearMix(C) varies, the full stress is active and no solid / porous momentum / moving scene /
-  phase change is present; else averaged with a one-time notice; SolverColocated averaged; explicit
+  μ = LinearMix(C) varies, the full stress is active and no porous momentum / moving scene /
+  phase change is present (static cut-cell solids: sharp with a 2-cell clearance, entry "Sharp VoF viscous stress with
+  immersed solids"); else averaged with a one-time notice; SolverColocated averaged; explicit
   "sharp" raises out of scope. Edge owner (§5.8/§5.9, architect passes 7/7b, 2026-11-04): the
   weighted mean over the owner set {d ≤ d_min + 1e-5}, weight 1 to 1e-6 then a C¹ ramp to 0; the
   closest candidate always in the set (a NaN distance must not empty it). OPEN: the §6.8 D steady along mode, G-SV1cP NOT JUDGED (sharp N32→64
@@ -5158,3 +5162,56 @@ Do not reverse an entry here without recording a new decision that supersedes it
   phi difference after the operator fix: stratified duct, ratio 10, max|div| 9.97e-05 without vs 8.31e-10
   with the factor (test_vof_bc.cpp gate F2).
 - provenance: agent-reconstructed from code; CONFIRMED by the USER 2026-12-13 (Decision Desk card vof-register-7, choice A)
+
+### Full stress next to immersed solids: the near-wall excess rule on incomplete rows (closes FVS Amendment A4)
+- area: flow (viscous stress)
+- source: `doc/vof_viscous_stress_solids.md` §3, Amendments S1.3 and S2; `src/full_stress.hpp`; gates G-A0 to G-A4;
+  commits 58c2465 (A1: the rule), 726171e (A2: AUTO includes static solids)
+- decided: 2026-12-12 (architect design); gates 2026-12-13..17; AUTO flip with WO-A2
+- status: settled
+- decision: on a regular row that lost a transpose element to the regular-node rule, every included element is taken as
+  (beta_e - mu*) d_e with mu* = 1/2 (mu(i - s_c) + mu(i)). Complete rows are unchanged. Exactness for uniform mu is
+  algebraic (equal doubles average exactly), not the transpose-flux identity (S1.3); the result is O(h^2) for smooth mu
+  and first order only where a mu jump meets the wall. G-A2 is judged on e_diff = max|u_full - u_lap| / max u_ex, the
+  pure artifact of the rule, not on the error against the analytic solution, because the staircase makes 'laplacian'
+  itself first order (S2). AUTO = full with static CUT-CELL solids (cutcell_pressure=True). A staircase solid
+  (cutcell_pressure=False) keeps main's operator exactly: AUTO = laplacian there and an explicit 'full' uses the drop rule
+  (muRef = 0), bitwise main (4a5c53f; the staircase path was never gated, and the rule worsened its explicit-'full' K error
+  from -7.9 % to -16.6 %; the pre-existing -7.9 % is an open item).
+- rejected: wall-aware ghost completion (mu delta_c D(v_ext) differs from the projection's divergence: the same
+  O(mu gamma/h) residue); global excess mu_ref = mu_min (the defect scales with mu - mu_min); per-phase element
+  reference (product-form R1 error at every interface); skipping incomplete rows (same order, loses wall-parallel
+  films); excluded-element mu* (reads solid-cell mu). The rule on staircase solids (ungated; measured worse, N1 of REVIEW-AB).
+- provenance: architect design note + coordinator amendments S1-S2; gates in organize/LOG.md
+
+### Sharp VoF viscous stress with immersed solids: a static clearance of 2 cells, per-cell fallback to averaged
+- area: flow (VoF viscous stress)
+- source: `doc/vof_viscous_stress_solids.md` §4, Amendment S1.1; gates G-B0 to G-B8; commits fcb3b7c + fd34e1e (B1),
+  bb2651f (B2: the refusal deleted)
+- decided: 2026-12-12 (design); gates 2026-12-13..17; cost gate G-B7 amended by the user (Desk vof-gb7-gate A, 12-17; Amendment S5) to the solid-path overhead <= 1.05: GPU
+  1.006 PASS, host MISS at 1.45 under the first protocol (12-19: run order, unequal sweeps in the control), then under the
+  like-for-like protocol of Amendment S6 (Desk vof-gb7-host A, 12-22) PASS at 0.970 (quiet run 12-23 03:00 CET; forward 0.954, reversed 0.987); the original bar (sharp/averaged <= 1.15) is recorded as a MISS at 1.59 (GPU), a cost of
+  the landed sharp stress at a 4.85 % band, not of the solids design (perf package R1/R2 opened)
+- status: settled
+- decision: a cell is eligible iff every cell within Chebyshev distance R_s = 2 is a full fluid cell with regular face
+  nodes. Non-eligible interfacial cells are not in the band: they get the averaged operator, counted in the census key
+  `num_solid_excluded_cells`. Fits never touch a non-regular node; no-owner fit edges that are not uniformly pure are
+  dropped. R_s = 2 is the minimal radius (single-defect sweep: R_s = 2 gives 0/0/0 violations, R_s = 1 gives
+  12/144/90; S1.1). Invariants: halo depth >= 2 with edge AND corner exchange; every block >= 2 cells thick per axis;
+  at non-periodic domain faces the fsReg_ ghosts are the Neumann copy of the in-domain layer. AUTO = sharp with static
+  solids; an explicit 'sharp' with solids is allowed.
+- rejected: sharp inside cut cells (WO-W2, parked); a clearance of 1 with per-link dropping; masking only the fits.
+- provenance: architect design note + derivation-checker verdict (VERDICT_SOLIDS.md) folded in as S1.1
+
+### Contact lines on immersed solids: no contact-line-specific viscous stress
+- area: flow (VoF viscous stress, wetting)
+- source: `doc/vof_viscous_stress_solids.md` §4, Amendment S4.2 (G-B4)
+- decided: 2026-12-12 (design); gates 2026-12-13..17
+- status: settled
+- decision: contact lines lie in the clearance strip and get the averaged full stress. Their physics stays with the
+  angle, Cox-Voinov and slip models. The flat-start theta = 30 Jurin failure (-86.96 % AUTO, -86.98 % averaged) is
+  identical in both modes and averaged == main (G-B8), so it predates this package (S4.2); it is an open item outside
+  it, not evidence about the stress.
+- rejected: a contact-line-aware sharp stress. The continuum is singular there, so no viscous operator is consistent.
+- revisit: on a G-B4 miss or a user request for sub-3-cell film accuracy.
+- provenance: architect design note; S4.2

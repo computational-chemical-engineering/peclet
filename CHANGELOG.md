@@ -142,6 +142,17 @@ All notable changes to the peclet suite are documented here. The format is based
   `'muscl_mixed'` (MinMod of the mixed velocity) converges to a wrong limit (+3 % at P1) and is kept
   opt-in only as a control. **Results of VoF-momentum runs change**; `set_vof_momentum_scheme('upwind')`
   reproduces the old default. Design and gates: flow `doc/vof_momentum_second_order.md` §9, §12.
+- `set_viscous_stress("auto")` now resolves to the full stress also with immersed solids (static SDF solids on the
+  staggered grid with variable mu): the near-wall excess rule removes the O(gamma h) staircase transpose-flux defect
+  (sphere array, eps 1e-9: max|u_full - u_lap|/U 4.1e-2 -> 3.7e-11). AUTO still falls back to the Laplacian form,
+  with the one-time notice, for the collocated grid, harmonic face viscosity, porous momentum or moving scene instances.
+- Sharp VoF viscous stress now runs with static immersed solids (`set_vof_viscous_interface('auto')` and an explicit
+  `'sharp'`; the refusal "does not support immersed solids (v1)" is gone). Interfacial cells within 2 cells (Chebyshev)
+  of a solid use the averaged stress; the census gains the key `num_solid_excluded_cells`. Results of VoF runs with
+  solids and variable mu change (AUTO now resolves to the full stress and to sharp there).
+- Full stress with cut-cell immersed solids (explicit `"full"` and AUTO): the near-wall defect is repaired; results move by O(gamma h).
+  Staircase solids (`set_solid(..., cutcell_pressure=False)`) are unchanged: AUTO stays laplacian, explicit `"full"` computes as before.
+- Sharp viscous stress with solids: a block thinner than 2 cells or a staircase solid now raises a RuntimeError naming the cause.
 
 #### Fixed
 
@@ -169,6 +180,8 @@ All notable changes to the peclet suite are documented here. The format is based
   single rank by 7e-7 in p, np 2/4 by 4e-4 in the MG solution. Comm-avoiding is now off there (the
   per-colour exchange runs instead); even extents are bitwise unchanged. Pre-existing; gate
   `ca_odd_periodic_mpi`.
+- VoF after a load rebalance (`rebalance_by_weights` / redistribute) with a cut-cell solid or a wetting wall: the advector's
+  geometry and wetting buffers kept the old block size, a heap overflow when a rank's block grew (pre-existing; ASan).
 
 ### `peclet-dem`
 

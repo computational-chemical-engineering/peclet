@@ -317,6 +317,9 @@ is authoritative.
 - **set_pressure_warmstart(True) diverges on the steady Stokes march; bench default is WARMSTART=0**. **Rejected:** set_pressure_warmstart(True) as a benchmark default  <sub>porous-scaling-benchmark.md:106-109</sub>
 - **vof_blocks G1 production-path bound is a round-off bound (1e-13), not 1e-15: libm-dispatch dependent**. **Rejected:** (C) leave CI red and list it as an open item; pinning glibc's libm variant in CI (hides the environment  <sub>flow</sub>
 - **⚠️ UNRESOLVED — interstitial vs superficial drag normalisation**. **Rejected:** nothing — these two statements in the SAME note assign Zick-Homsy and vdH to OPPOSITE  <sub>ibm-accuracy-sphere-validation.md:45-50</sub>
+- **Full stress next to immersed solids: the near-wall excess rule on incomplete rows (closes FVS A4)**. **Rejected:** wall-aware ghost completion; global excess mu_ref = mu_min; per-phase element reference; skipping incomplete rows; excluded-element mu*.  <sub>flow (solids-note S1.3, S2; architect + coordinator)</sub>
+- **Sharp VoF viscous stress with immersed solids: a static 2-cell clearance, per-cell fallback to averaged**. **Rejected:** sharp inside cut cells (WO-W2); clearance 1 with per-link dropping; masking only the fits.  <sub>flow (solids-note S1.1; architect + derivation-checker)</sub>
+- **Contact lines on immersed solids: no contact-line-specific viscous stress**. **Rejected:** a contact-line-aware sharp stress (singular continuum).  <sub>flow (solids-note S4.2)</sub>
 
 ### Superseded — history, do not re-derive the old reading
 

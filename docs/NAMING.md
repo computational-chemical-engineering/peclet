@@ -174,7 +174,7 @@ Status: **removed 1.0.0** = the non-canonical spelling was deleted in the clean-
 | `diagnostics.scalar_budget(name)` → dict | — | **canon**, new (diagnostics `*_budget` family). |
 | `diagnostics.scalar_facets(name)` → dict of per-facet arrays | — | **canon**, new (diagnostics tier, dict-returning like `vof_diagnostics()`). |
 | `diagnostics.scalar_geometry(name)` → dict of `(nx, ny, nz)` F-order arrays | — | **canon**, new (diagnostics tier). |
-| census keys `num_unknowns`, `num_solid_unknowns`, `num_cut_cells`, `num_facets`, `num_two_sided`, `num_thin_solid`, `num_sealed`, `num_small_cells`, `num_implicit_faces`, `num_flux_faces`, `num_guarded_flux_faces`, `num_backflow_faces` | — | **canon** (§1.3 spelling, although keys are exempt). |
+| census keys `num_unknowns`, `num_solid_unknowns`, `num_cut_cells`, `num_facets`, `num_two_sided`, `num_thin_solid`, `num_sealed`, `num_small_cells`, `num_implicit_faces`, `num_flux_faces`, `num_guarded_flux_faces`, `num_backflow_faces`, `num_solid_excluded_cells` | — | **canon** (§1.3 spelling, although keys are exempt). |
 | census keys `sealed_volume`, `solid_volume`, `sealed_solid_volume` (physical), `probe_rungs` (`{'fluid': (R0, R1a, R1b, R2), 'solid': …}`), `bulk_courant`, `max_cell_peclet`, `steady_incompatibility`, `krylov_iterations`, `krylov_residual`, `krylov_converged` | — | **canon** (data keys). |
 | census key `mg_levels` | `num_mg_levels` | **canon**, renamed before its first release (USER 2026-10-22; unreleased, so no alias, §0/§0.1): a count, §1.3 (keys are exempt, but new ones follow the canon). |
 | budget keys `mass`, `mass_solid`, `d_mass`, `wall_in`, `boundary_in`, `source_in`, `defect`, `identity_error` | — | **canon** (data keys). |
