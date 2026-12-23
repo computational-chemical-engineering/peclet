@@ -62,6 +62,11 @@ All notable changes to the peclet suite are documented here. The format is based
 
 #### Changed
 
+- **Less memory: the momentum cut-cell data is stored for the cut cells only.** The overlay of each velocity component had one row of
+  280 bytes per cell, cut or not. It now reserves the number of cut cells found plus 10 %, and grows when a moving or new solid needs more.
+  Peak GPU memory of a sphere bed: 6446 → 3542 MiB at 160³, 10754 → 5714 MiB at 192³ (−45 %, −47 %). No result changes: u, v, w, p are
+  bit for bit those of the previous version on 1 to 8 ranks, host and CUDA, with moving solids and rebalancing. Because the storage follows the
+  solid, a moving solid can now run out of GPU memory during a run, on one rank, where before the full size was taken at the start.
 - **`march_to_steady` accelerates static cell force fields.** `force_x|y|z`, written after `enable_cell_force()` and before the march, are a
   constant right-hand side like `set_body_force`; the accelerated march used to refuse them. Writing them during a march resets the
   Anderson history. Still refused: a closure (`set_property_model`, `set_property_table`) that writes one of them every step. Marches without cell
