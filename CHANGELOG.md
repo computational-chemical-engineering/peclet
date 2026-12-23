@@ -182,6 +182,19 @@ All notable changes to the peclet suite are documented here. The format is based
 
 #### Fixed
 
+- **Fix (moving bodies with implicit advection):** the moving-wall term of the momentum right-hand side was one Picard iteration old, and had no
+  upwind part in the first step after `refresh_wall_velocity`, `rebuild_geometry` or a rebalance. Affected: moving scene instances with
+  walls or open faces, or with `set_implicit_advection(True)`; worst when the geometry is rebuilt every step. Test, sphere and fluid moving together
+  (exact solution): velocity off by 32 % in the first step, 43 % when refreshed every step, now 4e-16. **Results change** for these runs (flow c420c67).
+  ctest `moving_wall_term`, also np 2.
+  `ResolvedCfdDem` with `set_implicit_advection(True)` and the traction force, a settling sphere at Re about 25: 26 % below the result with 6 outer iterations, now
+  4 % above it. This is not the accuracy of the settling velocity: against the default run (explicit advection, reaction force) the difference grows from 7 % to
+  32 %, because the traction force is too low here and the two errors used to cancel in part. Use the default there; it is not changed.
+- **Also changed, fixed bodies (results change):** staggered variable density with implicit advection (VoF without `enable_vof_momentum`, or a density field): the
+  right-hand side read the density ghosts of the previous step. Everything shifted along a periodic axis: VoF 1.3e-4 of max|u|, now 1.2e-13; a density field
+  written before every step up to 3.9e-2 after 60 steps, now below 1e-9. Collocated scheme 'embed', which solves Stokes flow only: other transient with implicit
+  advection (6.8e-1 of max|u| at step 6 in an open box, closer to the Stokes run than before), and no effect of the backflow term at an outlet, also without
+  advection (4.9e-2 at the default beta with reversed flow).
 - **Fix (porous flow with walls, no solid, no drag):** the momentum operator had no porosity while the right-hand side had it.
   Affected: `set_porous_continuity(True)` with domain BCs, without a solid and without `enable_drag`, with advection off (every
   solver) or with `set_velocity_solver('multigrid')`; for example `CfdDem(porous=True, implicit_drag=False, advection=False)`
