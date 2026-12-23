@@ -24,7 +24,7 @@ is authoritative.
 
 ## flow — Navier-Stokes, IBM, pressure/velocity solve
 
-289 in force, 45 superseded — full text in [`decisions/flow.md`](decisions/flow.md)
+295 in force, 45 superseded — full text in [`decisions/flow.md`](decisions/flow.md)
 
 ### In force
 
@@ -34,6 +34,7 @@ is authoritative.
 - **A MAC face field's HIGH-side domain face is kept across every ghost fill**. **Rejected:** reordering the fill and bcCorrectOutflow (the fill overwrites the plane whatever ran first); restoring outflow faces only (a high-side INFLOW face is   <sub>flow</sub>
 - **A masked solid cell is not a fluid sample**.  <sub>sdf-scene-campaign.md:44</sub>
 - **A pressure-solver change is judged on the divergence contract, not on a per-step divergence ratio**. **Rejected:** the per-step max-norm ratio <= 2 (measures where the last iteration landed, not the projection); a  <sub>flow</sub>
+- **A scalar geometry sample within 1e-9 h of the wall is solid**. **Rejected:** the snap to the fluid side (a one-cell plate would hold gas on both sides in one unknown and leak by diffusion); coupling the  <sub>flow</sub>
 - **A scalar's advective inflow state is the prescribed value, and cOld's ghosts are filled first**. **Rejected:** upwinding the Dirichlet reflection 2v - c_inner (right for diffusion, wrong as an upwind state); changing c's own ghost (breaks the diffusion row); th  <sub>flow</sub>
 - **API/ordering: x-fastest is fixed; PyVista/VTK [x,y,z] + F-contiguous convention**. **Rejected:** order='F' as the user-facing default and [z,y,x] indexing  <sub>suite-distributed-status.md:177-184</sub>
 - **Agglomerated redundant coarse solve deferred pending multi-rank hardware**. **Rejected:** shipping the agglomerated coarse solve untested at np<=4  <sub>suite-distributed-status.md:296-299</sub>
@@ -55,9 +56,6 @@ is authoritative.
 - **Byte-identical gating is unmeasurable for atomic-add paths — gate against the path's own run-to-run spread instead**. **Rejected:** a byte-identical regression gate for atomic-add code paths  <sub>defect-correction-campaign.md:55-57</sub>
 - **C0's gain is unproven on the workstation; the genoa S-3 run decides it**. **Rejected:** reverting C0 on the workstation timing (C1-C4 are built and gated on its order)  <sub>`bubble_column_perf/gate_proj/DECISIONS_PROJ.log`</sub>
 - **CA (event-halving) smoothing ships default ON with an env kill switch**.  <sub>comm-scaling-plan.md:23</sub>
-- **Contact line: Cox–Voinov apparent angle at the cell scale with an EXPLICIT slip length**. **Rejected:** relying on the scheme's numerical slip (proportional to the cell size, so the imposed angle is silently grid-dependent; VOF_PLAN §6). "ALWAYS state lambda alongside a…  <sub>flow (agent-reconstructed, USER-confirmed 2026-12-13)</sub>
-- **Contact line: Navier wall slip shares ONE lambda with the dynamic angle; 0 is bitwise no-slip**. **Rejected:** no-slip under a moving contact line — the line then advances only at the numerical slip, ~1/180 of Lucas–Washburn (WO-V6 finding 6), and WO-V7 found every imbibition verdict…  <sub>flow (agent-reconstructed, USER-confirmed 2026-12-13)</sub>
-- **Contact line: the theta-plane is anchored by the anchor cell's VOLUME (pivot 'volume')**. **Rejected:** 'projected-centroid' (the work order's c = p_f - sdf(p_f) n_w): not idempotent, shifts the plane by -sdf(p_f) cos(theta), measured 0.26 cell fraction at theta = 60 with the…  <sub>flow (agent-reconstructed, USER-confirmed 2026-12-13)</sub>
 - **CSF force is exact; curvature error is the real budget — improve κ, never the force**. **Rejected:** arithmetic cell-force interpolation (set_csf_mode(1)); improving the force term to chase lower Ca  <sub>vof-campaign.md:430-444</sub>
 - **CUDA wheel dependency name: nvidia-cuda-runtime, not the deprecated -cu13 suffix**. **Rejected:** depending on the `nvidia-cuda-runtime-cu13` package name  <sub>peclet-cuda-wheel-feasible.md:28-30</sub>
 - **Cell-average IBM scheme, not point-value, for Poiseuille validation**. **Rejected:** point-value scheme (ibmFillEntry<0>)  <sub>cuda-kokkos-migration.md:285-287</sub>
@@ -75,6 +73,10 @@ is authoritative.
 - **Communication-avoiding coarse smoothing with walls (WO-K2) is NOT adopted; measured neutral to harmful on genoa**. **Rejected:** merging K2; narrowing "Domain-BC paths stay blocking" for it (the entry stays as it was)  <sub>flow</sub>
 - **Conjugate scalar transport is two fields on one grid in ψ = c/K, with the series-resistance 2×2 elimination at the fluid and solid probes (P2F)**. **Rejected:** Peters' directional one-field scheme (min-curvature T_ξ; Maxwell disc at d/h = 128, L1/L∞: DIRc 6.7e-5/6.0e-3, 5.7e-6/4.0e-4, 7.9e-6/4.3e-4, 1.9e-4/8.  <sub>flow</sub>
 - **Constant-coefficient (Dodd–Ferrante) pressure driver PARKED: fails the static-balance gate**. **Rejected:** merging it as opt-in despite the failed gate; a third design round (uncertain, the  <sub>USER</sub>
+- **Contact line: Cox–Voinov apparent angle at the cell scale with an EXPLICIT slip length**. **Rejected:** relying on the scheme's numerical slip (proportional to the cell size, so the imposed angle is  <sub>`set_contact_angle_dynamic`</sub>
+- **Contact line: Navier wall slip shares ONE lambda with the dynamic angle; 0 is bitwise no-slip**. **Rejected:** no-slip under a moving contact line — the line then advances only at the numerical slip, ~1/180 of  <sub>`set_wall_slip_length`</sub>
+- **Contact line: the theta-plane is anchored by the anchor cell's VOLUME (pivot 'volume')**. **Rejected:** 'projected-centroid' (the work order's c = p_f - sdf(p_f) n_w): not idempotent, shifts the plane by  <sub>`diagnostics.set_contact_angle_pivot`</sub>
+- **Contact lines on immersed solids: no contact-line-specific viscous stress**. **Rejected:** a contact-line-aware sharp stress. The continuum is singular there, so no viscous operator is consistent.  <sub>`doc/vof_viscous_stress_solids.md`</sub>
 - **Container slab half-extent must equal L/2 + wall thickness, never more (periodic-image rule)**. **Rejected:** an oversized slab half-extent  <sub>advective-cutwall-flux-plan.md:57</sub>
 - **Correction: the raw field registry hands out internal (unconverted) arrays**.  <sub>physical-units-plan.md:28</sub>
 - **Coupling partial/cut+solid cells to the coarse grid fails regardless of coarsening depth — capping depth cannot fix it**. **Rejected:** capping coarsening depth as a fix for partial-cell coupling divergence  <sub>velocity-mg-design.md:118-135</sub>
@@ -117,6 +119,7 @@ is authoritative.
 - **Fragmentation guard: BFS-isolated pockets are treated as solid for the projection only**.  <sub>flow-ghost-projection.md:81</sub>
 - **Free-variable fix: pin phi=0 at decoupled cells after the solve**. **Rejected:** leaving free variables (solid-centered / BC_ONLY rows) unpinned after the Krylov solve  <sub>flow-ghost-projection-mpi-plan.md:19</sub>
 - **Fresh (newly-uncovered) cells must be seeded with the local wall velocity, not inherit the solid value**. **Rejected:** inheriting the solid's prior value in a freshly-uncovered cell  <sub>sdf-scene-campaign.md:97</sub>
+- **Full stress next to immersed solids: the near-wall excess rule on incomplete rows (closes FVS Amendment A4)**. **Rejected:** wall-aware ghost completion (mu delta_c D(v_ext) differs from the projection's divergence: the same  <sub>`doc/vof_viscous_stress_solids.md`</sub>
 - **Fused periodic wrap in smoother / residual / matvec; device-resident Krylov scalars; no copies around the preconditioner**. **Rejected:** fill-then-sweep with CUDA graph capture; lagged stop checks (not bitwise)  <sub>flow</sub>
 - **G-D3 rulings: the health criterion is relative, the gates are scoped to where FP64 converges, no contrast bound in eligibility**. **Rejected:** the absolute health median <= 1e-2 (unattainable by the FP64 V-cycle itself); a looser factor than 1.1; WO-D4c, the resident FCG (the host-loop FCG fa  <sub>`bubble_column_perf/gate_proj/DECISIONS_PROJ.log`</sub>
 - **GPU binding must let SLURM cgroup-isolate; manual CUDA_VISIBLE_DEVICES remap fights SLURM**. **Rejected:** PECLET_BIND_GPU=1 manual remap  <sub>channel-dns-isotropic-grid.md:45</sub>
@@ -178,13 +181,10 @@ is authoritative.
 - **On the collocated variable-density path set_body_force is a mean pressure gradient (face form)**. **Rejected:** f_const at the cell value (periodic hydrostatic box: cell 20.5 after 30 steps at  <sub>flow</sub>
 - **One-rank benchmarks run without init_mpi; init_mpi at size 1 stays on the distributed path**. **Rejected:** a silent single-rank switch inside init_mpi  <sub>flow</sub>
 - **Only upwind/dissipative advection schemes exist — no central/energy-conserving option**. **Rejected:** central/energy-conserving advection scheme (does not exist)  <sub>channel-dns-isotropic-grid.md:15</sub>
-- **Open boundaries: the colour rules of rung V-BC (inflow flux colour, inletOutlet backflow, outflow 1/rho_f)**. **Rejected:** (1) a geometric PLIC flux from a prescribed ghost band (no usable MYC normal); (2) zero-gradient on a reversing face (re-injects whatever sits at the outlet, e.g. feeds a…  <sub>flow (agent-reconstructed, USER-confirmed 2026-12-13)</sub>
+- **Open boundaries: the colour rules of rung V-BC (inflow flux colour, inletOutlet backflow, outflow 1/rho_f)**. **Rejected:** (1) a geometric PLIC flux from a prescribed ghost band (no usable MYC normal); (2) zero-gradient on  <sub>`set_vof_inflow`,</sub>
 - **Owner-boundary attribution fix: remove shared-cell pressure from both sides of cross-owner faces**. **Rejected:** leaving the shared-cell pressure flux attributed through owner mid-surfaces  <sub>sdf-scene-campaign.md:82</sub>
 - **P1 passed: double-diagonal fallback retired as measurably worse, not merely unnecessary**. **Rejected:** the double-diagonal fallback (converges to the float-face operator, not the true one)  <sub>defect-correction-campaign.md:33-38</sub>
 - **PCG selector fixed; Chebyshev stays varRho/porous default (S0/S1 outcome)**. **Rejected:** PCG as the varRho/porous default driver  <sub>vof-campaign.md:172-201</sub>
-- **Phase change: quadratic one-sided gradient fit, ON by default**. **Rejected:** the linear fit (its O(T'' h) curvature bias is the leading error once the plane-anchored Dirichlet is on). Evidence: P1 Stefan interface position +0.195 % -> +0.003 % at N =…  <sub>flow (agent-reconstructed, USER-confirmed 2026-12-13)</sub>
-- **Phase change: the interfacial area A_Gamma is the PLIC polygon area ('plic'), the default**. **Rejected:** the curvature-cascade geometries ('cascade-metric', 'cascade-normal', 'cascade-footprint') and the joined marching-tetrahedra sheets (WO-P3d). Evidence: on a resolved sphere…  <sub>flow (agent-reconstructed, USER-confirmed 2026-12-13)</sub>
-- **Phase change: the interfacial Dirichlet condition is plane-anchored (per face), ON by default**. **Rejected:** (a) pinning the whole interfacial CELL at T_G (P0/P1: a half-cell, sign-changing mismatch with the plane the mdot gradient is fitted from — the first-order part of the P1…  <sub>flow (agent-reconstructed, USER-confirmed 2026-12-13)</sub>
 - **PV curvature fallback: one team per target cell, canonical-order accumulation (core pvFitTerm / pvFitAccum)**. **Rejected:** a warp reduction of the normal equations (changes the summation order); one team per  <sub>core</sub>
 - **Pairing lesson: stability needs (G,D) structural match, accuracy needs closure-value consistency — only the ghost architecture has both**. **Rejected:** Design B (star) — "SPD-but-scheme-unstable"; B+ gates ("dead")  <sub>collocated-attractor-campaign.md:35</sub>
 - **Part II phase-change architecture: Robin IHTR, PLIC plane-shift regression, transported-φ CLSVOF stays dead**. **Rejected:** hard T_sat interface condition; volume-source-in-C interface regression; transported-φ CLSVOF  <sub>vof-campaign.md:115-125</sub>
@@ -192,6 +192,9 @@ is authoritative.
 - **Partition guard: an AUTO candidate must cut the same axes as legacy unless legacy max/mean >= 5/4 (WO-D)**. **Rejected:** an imbalance threshold alone (np 3 and np 12 share legacy max/mean 1.125 but gain 6.3 % vs lose 8.3 %); a depth/telescope rule (hierarchies identical)  <sub>flow</sub>
 - **Per-kernel space.fence() removed — default-exec-space kernels are stream-ordered**. **Rejected:** per-kernel fence() calls  <sub>cuda-kokkos-migration.md:534-539</sub>
 - **Phase B/C explicitly must not touch GP_THETA_MIN, the sliver branch, or the preconditioner scaling**. **Rejected:** touching GP_THETA_MIN, the sliver branch, or the preconditioner scaling in phases B/C  <sub>ghost-hardening-plan.md:60-64</sub>
+- **Phase change: quadratic one-sided gradient fit, ON by default**. **Rejected:** the linear fit (its O(T'' h) curvature bias is the leading error once the plane-anchored  <sub>`set_phase_change_quadratic_fit`</sub>
+- **Phase change: the interfacial Dirichlet condition is plane-anchored (per face), ON by default**. **Rejected:** (a) pinning the whole interfacial CELL at T_G (P0/P1: a half-cell, sign-changing mismatch with the  <sub>src/flow_bindings_phase_change.hpp</sub>
+- **Phase change: the interfacial area A_Gamma is the PLIC polygon area ('plic'), the default**. **Rejected:** the curvature-cascade geometries ('cascade-metric', 'cascade-normal', 'cascade-footprint') and the  <sub>`diagnostics.set_phase_change_area`</sub>
 - **Porous pressure correction must use drag-consistent relaxation (SIMPLE/PISO-with-implicit-drag), not a drag-free coefficient**. **Rejected:** the drag-free pressure-correction coefficient (open*eps) used against a drag-loaded momentum diagonal  <sub>multiphysics-framework-plan.md:381</sub>
 - **Porous projection must run even with no immersed solid — flow now throws, CfdDem auto-installs set_pressure_geometry**. **Rejected:** silently running porous mode without any pressure-geometry / projection  <sub>porous-cfddem-cuda-two-bugs.md:62</sub>
 - **Port production physics onto the distributed solver rather than retrofit MPI into production kernels**. **Rejected:** retrofit MPI into the production kernels  <sub>suite-distributed-status.md:101-104</sub>
@@ -218,13 +221,13 @@ is authoritative.
 - **Scalar advection uses the projection's own constrained face flux; the scalar apertures weight diffusion only**. **Rejected:** the scalar apertures for advection (not the projection's constraint, so Σ F ≠ 0 per cell and constants are not preserved)  <sub>flow</sub>
 - **Scalar conservation is exact in the discretization; the solver residual is reported as a defect, never fixed up**. **Rejected:** a post-solve uniform mass correction  <sub>flow</sub>
 - **Scalar cut-cell geometry is the fan-tetrahedron PL model on the marching-squares samples; the scalar apertures are ungated and snapped at both ends**. **Rejected:** plane-cube `plicVolume(n, φ_c)` for SDF sources (inconsistent with the apertures on curved walls, edges and gaps); 4³ subsampling (`cs_`, quantized to  <sub>flow</sub>
-- **A scalar geometry sample within 1e-9 h of the wall is solid** (2026-12-23). **Rejected:** the snap to the fluid side (one-cell plates leak by diffusion); the solid neighbour's row (does not cure Dirichlet walls); shifting the wall
 - **Scalar faces carry the plain aperture two-point flux**. **Rejected:** Johansen–Colella face-centroid interpolation (no measurable change; costs symmetry and compactness)  <sub>flow</sub>
 - **Scalar small cells under advection: a dynamic implicit-FOU split relative to the bulk Courant number**.  <sub>flow</sub>
 - **ScalarMG coarsens the surrogate with rediscretized coarse FACES and variational coarse WALL terms: the plain average of the level-0 terms at the FINE probe distance (Amendment A1)**. **Rejected:** wall terms at the level's own probe distance s_L, the original design (stand-alone contraction 0.79 at the finest G1 and 3.1, divergent, on a periodic  <sub>flow</sub>
 - **SdflowIbm MPI requires constructing each rank with local ORB block dims (ctor refactor, not a gated add-on)**.  <sub>cuda-kokkos-migration.md:558-570</sub>
 - **Sealed scalar cells (fluid or solid) are not unknowns; they are gated on their VOLUME, not their count**. **Rejected:** a "0 sealed" count gate (impossible: the corner slivers whose faces all snap to 0 at the 1e-3 floor grow like (R/h)², 0–11 / 38–46 / 154–159 at R/h 8   <sub>flow</sub>
 - **Sequencing: "VoF vs multiphysics first" dissolves — VoF is the next multiphysics phase**.  <sub>vof-campaign.md:480-484</sub>
+- **Sharp VoF viscous stress with immersed solids: a static clearance of 2 cells, per-cell fallback to averaged**. **Rejected:** sharp inside cut cells (WO-W2, parked); a clearance of 1 with per-link dropping; masking only the fits.  <sub>`doc/vof_viscous_stress_solids.md`</sub>
 - **Sign convention: closed divergence of the corrected field equals Aφ − b = −residual**.  <sub>flow-ghost-projection.md:43</sub>
 - **Single-rank device mean removal uses a per-level device fluid count; no per-iteration reduction has two results**. **Rejected:** `{sum, count}` reductions into device Views every iteration  <sub>flow</sub>
 - **Sliver mask must pin only cells with cs<1e-6, not every cell with sdf(center)<0**. **Rejected:** the mode-0-style mask (zero every cell with sdf(center)<0, including solid-centred cut cells) for embed mode  <sub>embed-port-progress.md:27</sub>
@@ -235,6 +238,7 @@ is authoritative.
 - **Staircase coarse operator (binary classification, no volume-fraction coefficients) is the DEFAULT for the IBM volfrac path, removing the dt ceiling**. **Rejected:** the volume-fraction-weighted (area-fraction) coarse operator as coefficients; the plain const-coeff coarse op without staircase classification  <sub>velocity-mg-design.md:77-98</sub>
 - **Staircase is consolidated as the ONLY IBM velocity-MG coarse op — const and area-fraction paths removed from the code**. **Rejected:** geometry-blind const-coarse (setDiffusionCoarse) and area-fraction (setVelocityVolfracCoarse) IBM coarse operators — both deleted from the code  <sub>velocity-mg-design.md:100-116</sub>
 - **Star half fix: phibar mean was not bitwise-annihilating even in double — replaced by flux form**. **Rejected:** the phibar=Sum(a*x)/Sum(a) formulation  <sub>defect-correction-campaign.md:52-54</sub>
+- **Steady Stokes is solved directly by `SteadyStokes`: FGMRES on the step's own residual, block-triangular preconditioner on flow's multigrid**. **Rejected:** MINRES (K is not symmetric at cut rows); plain right-preconditioned GMRES (the preconditioner is not one fixed linear map); BiCGStab / IDR(s); a  <sub>flow</sub>
 - **Steady acceleration scope: staggered and collocated-ghost only; everything else refused with a named error**. **Rejected:** accelerating gauge-exact collocated (a family of fixed points); saving the history in checkpoints (~14x larger)  <sub>flow</sub>
 - **Steady marches are accelerated by type-II Anderson in `march_to_steady`, measured on the velocity alone; P and the collocated face field are carried (rev 1)**. **Rejected:** the c_P-weighted, gauge-centred pressure term (rev 0); per-pocket gauge removal; the unweighted Euclidean norm of (u, P); a metric on the face gradien  <sub>flow</sub>
 - **Steady scalar advection is preconditioned by a V-cycle on the ADVECTIVE surrogate (Amendment A2)**. **Rejected:** the symmetric lumped surrogate for steady advection (preconditioned spread β ≈ Pe_h N/2π; 3-D 13 → 40 → 89 iterations at Pe_h 0 / 0.1 / 0.3 and no con  <sub>flow</sub>
@@ -305,6 +309,7 @@ is authoritative.
 - **Zero-aperture staggered velocity points stay live in the momentum solve (not masked)**. **Rejected:** masking every velocity point whose projection aperture is 0 (option iv); NaN for sealed-pocket cells in get_p() (poisons np.mean silently)  <sub>flow</sub>
 - **`march_to_steady(accelerate=)` default is set by a pre-registered measurement rule**. **Rejected:** fixing the default now (True, the architect's proposal; or False)  <sub>flow</sub>
 - **`march_to_steady(accelerate=)` defaults to True — the pre-registered rule, measured**. **Rejected:** False (opt-in acceleration)  <sub>flow</sub>
+- **`march_to_steady` accelerates static cell force fields; only a closure that writes one is refused**. **Rejected:** refusing every cell force field (the 2026-10-02 list, aimed at CFD-DEM coupling forces, which change every step); documenting "do not write the  <sub>flow</sub>
 - **bcStencilPath() and implicitAdv() must agree with the actual solver in use**.  <sub>momentum-solve-residual-stop.md:21</sub>
 - **cell_centers() vs analytic-scene placement in cell units: documented, the fix deferred to 2.0.0**. **Rejected:** changing either convention in a 1.x release (silently moves every cell-unit scene or SDF script: a numerics change and a semantic break the alias ladd  <sub>RELEASE_PREP</sub>
 - **cylinder-vortex-street dropped from the gallery; confirmed flow bug pins the fix location**. **Rejected:** shipping a sub-resolution "steady" wake result (would misrepresent physics)  <sub>peclet-examples-gallery.md:106-118</sub>
@@ -318,9 +323,6 @@ is authoritative.
 - **set_pressure_warmstart(True) diverges on the steady Stokes march; bench default is WARMSTART=0**. **Rejected:** set_pressure_warmstart(True) as a benchmark default  <sub>porous-scaling-benchmark.md:106-109</sub>
 - **vof_blocks G1 production-path bound is a round-off bound (1e-13), not 1e-15: libm-dispatch dependent**. **Rejected:** (C) leave CI red and list it as an open item; pinning glibc's libm variant in CI (hides the environment  <sub>flow</sub>
 - **⚠️ UNRESOLVED — interstitial vs superficial drag normalisation**. **Rejected:** nothing — these two statements in the SAME note assign Zick-Homsy and vdH to OPPOSITE  <sub>ibm-accuracy-sphere-validation.md:45-50</sub>
-- **Full stress next to immersed solids: the near-wall excess rule on incomplete rows (closes FVS A4)**. **Rejected:** wall-aware ghost completion; global excess mu_ref = mu_min; per-phase element reference; skipping incomplete rows; excluded-element mu*.  <sub>flow (solids-note S1.3, S2; architect + coordinator)</sub>
-- **Sharp VoF viscous stress with immersed solids: a static 2-cell clearance, per-cell fallback to averaged**. **Rejected:** sharp inside cut cells (WO-W2); clearance 1 with per-link dropping; masking only the fits.  <sub>flow (solids-note S1.1; architect + derivation-checker)</sub>
-- **Contact lines on immersed solids: no contact-line-specific viscous stress**. **Rejected:** a contact-line-aware sharp stress (singular continuum).  <sub>flow (solids-note S4.2)</sub>
 
 ### Superseded — history, do not re-derive the old reading
 
@@ -372,7 +374,7 @@ is authoritative.
 
 ## dem — XPBD, contacts, packing
 
-109 in force, 7 superseded — full text in [`decisions/dem.md`](decisions/dem.md)
+110 in force, 7 superseded — full text in [`decisions/dem.md`](decisions/dem.md)
 
 ### In force
 
@@ -415,6 +417,7 @@ is authoritative.
 - **HCS benchmark contact-solver exonerated via the colored-GS A/B**. **Rejected:** the contact solver as the source of the residual factor-2 stage offset  <sub>hcs-mfix-benchmark-evidence.md:31-32</sub>
 - **Hertz pair lists are canonically oriented, lower gid first**. **Rejected:** carrying xi by gid without an orientation convention (latent for every mid-run migration, rebalance included); a larger carry cap (measured: not the c  <sub>dem/docs/contact_solve_framework.md</sub>
 - **Hertz sphere contacts use the sphere's own radius, never the reach radius**. **Rejected:** rad(i) as the contact radius (a sphere mixed with tubes read up to 1.8x its radius after WO-B0)  <sub>dem</sub>
+- **Impulsive (g = 0) restitution: one refined contact point per grid-SDF manifold, not the shell-point centroid**. **Rejected:** a shell-density requirement (the error is O(shell spacing)); a paraboloid fit over the active shell points (dem stores no shell adjacency, and 2-8 poi  <sub>dem</sub>
 - **Incremental colouring gated OFF under MPI, and position conflict detection avoids a host sync**. **Rejected:** enabling incremental colouring under MPI as-is; a host readback for conflict detection  <sub>dem-sweep-efficiency-plan.md:47</sub>
 - **Interim DEM back-coupling commit reverted on user instruction**. **Rejected:** the interim back-coupling commit 374565d  <sub>porous-cfddem-cuda-two-bugs.md:76-77</sub>
 - **Interim dx→dv back-coupling was reverted on explicit user instruction — the no-back-coupling clause stands absolutely**. **Rejected:** interim dx→dv back-coupling (commit 374565d)  <sub>packing-velocity-position-split.md:10</sub>
@@ -485,7 +488,6 @@ is authoritative.
 - **set_velocity_use_gs defaults to True; False reverts to legacy Jacobi**.  <sub>dem-colored-gauss-seidel-solver.md:13</sub>
 - **step(0.0) settling must skip the velocity solve, friction, and thermostat, and zero the growth velocity**. **Rejected:** running the full velocity pipeline during a dt==0 settle  <sub>packing-velocity-position-split.md:57</sub>
 - **step_mpi at np=1 on a periodic domain may change bitwise (wrap pairs were solved twice)**. **Rejected:** exempting np = 1 periodic from the ownership rule to keep it bitwise  <sub>dem/docs/mpi_momentum_conservation.md</sub>
-- **Impulsive (g = 0) restitution acts at one refined contact point per grid-SDF manifold (deepest point of the body in its target), with centroid fallback**. **Rejected:** a shell-density requirement; a paraboloid fit over active shell points; refining multi-patch manifolds at one point  <sub>dem/docs/impulse_contact_point.md</sub>
 
 ### Superseded — history, do not re-derive the old reading
 

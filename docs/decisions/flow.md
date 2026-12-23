@@ -3456,13 +3456,60 @@ Do not reverse an entry here without recording a new decision that supersedes it
 - area: flow
 - source: flow `f6b89fe` doc/steady_acceleration.md §1 D9, D10
 - decided: 2026-10-02
-- status: settled (USER approved 2026-10-02; design — implementation pending)
+- status: partly superseded 2026-12-22 — "cell forces" in the refusal list is replaced by "`march_to_steady` accelerates static cell force fields; only a closure that writes one is refused". Everything else stands (USER approved 2026-10-02)
 - quote: |
     Refused: gauge-exact, plain and embed collocated schemes; VoF; phase change; scalars; porous;
     variable properties; drag; cell forces; moving scenes; superficial velocity; pressure warm start;
     balanced-force projection. The Anderson history is not checkpointed.
 - rejected: accelerating gauge-exact collocated (a family of fixed points); saving the history in checkpoints (~14x larger)
 - why: the accelerated iteration must converge to the unique fixed point of the unaccelerated scheme
+
+---
+
+### `march_to_steady` accelerates static cell force fields; only a closure that writes one is refused
+- area: flow
+- source: flow 4505d01, 97838fa, 17ebf3e (rebased 68ffffe, fb0e8b7, e1d75c7); doc/steady_acceleration.md D10, §5.3 item 8; Decision Desk a7-flow-route-c-landing
+- decided: 2026-12-22 (USER, Decision Desk a7-flow-route-c-landing, A)
+- status: settled; supersedes "cell forces" in the refusal list of "Steady acceleration scope: staggered and collocated-ghost only; everything else refused with a named error"
+- quote: |
+    A static per-cell force field is a constant right-hand side beside the uniform body force, so the
+    march map keeps its fixed-point structure. Refused instead, with its own message: a closure
+    (set_property_model / set_property_table) whose target is force_x|y|z, which rewrites the field
+    every step. A write between accelerator calls is detected by a fingerprint of the fields and
+    resets the history, exactly as a new set_body_force does.
+- rejected: refusing every cell force field (the 2026-10-02 list, aimed at CFD-DEM coupling forces, which change every step); documenting "do not write the
+  fields during a march" without detecting it (a stale history would silently mix two maps)
+- why: a uniform force written as cell fields gives the set_body_force result bitwise (np 1 and 2); marches
+  without cell forces are bitwise unchanged. Recorded miss: a non-uniform load, accelerated against
+  plain, agrees to 1.50e-9, bar 1e-9; the set_body_force march misses the same bar at 9.6e-9, because the march is
+  certified on a scalar monitor
+
+---
+
+### Steady Stokes is solved directly by `SteadyStokes`: FGMRES on the step's own residual, block-triangular preconditioner on flow's multigrid
+- area: flow
+- source: flow 875e3df src/steady_stokes.hpp, src/steady_preconditioner.hpp, src/steady_deflation.hpp, doc/steady_stokes.md; Decision Desk a7-route-c-in-flow, a7-flow-route-c-landing
+- decided: 2026-12-13 (USER: a steady Stokes solve in peclet.flow on the device), Schur block 2026-12-17, landing 2026-12-22 (USER)
+- status: settled; names: Decision Desk a7-steadystokes-names
+- quote: |
+    The operator is never re-implemented: K x = r(x) - r(0) through the step's own kernels
+    (steadyResidualLive), so the solution is a fixed point of step(). Unknowns = the region's faces and
+    cells; everything else is held at the input. FGMRES(40), right preconditioned, stop on the TRUE
+    residual of every connected component. Preconditioner: velocity block = one velocity-MG V-cycle
+    per component; Schur block = D_s^-1 plus the pressure multigrid on face weights probed from the
+    velocity block, inverted by 8 flexible-CG iterations with pocket deflation (theta 0.1). The solver
+    object refuses a Solver changed since set_region: every setter that changes the
+    operator bumps `operatorStamp_`.
+- rejected: MINRES (K is not symmetric at cut rows); plain right-preconditioned GMRES (the preconditioner is not one fixed linear map); BiCGStab / IDR(s); a
+  mass-matrix Schur block alone (leaves one slow mode per pore to GMRES); flow's projection Poisson at one dt as the
+  Schur model (right for one throat scale only); pure SIMPLE weights without the probe; LSC/BFBt (two Poisson solves
+  and an A apply, degrades at no-slip walls); an upper-triangular form (a second full residual per iteration); more FCG
+  without deflation (240 iterations where deflation takes 46, prototype); a pore-label coarse space (no gain); a
+  series-parallel coarsening rule in CutcellMG (reverted); generalizing the moving-wall data to interior faces (changes the
+  step); a second operator implementation on active lists
+- why: agrees with a sparse direct solve of the probed operator to 6.1e-13 (u) and 2.3e-13 (p); iterations 46 / 32 / 35 / 39 on
+  four regions of packed beds, the same on host and CUDA; one V-cycle instead of 8 deflated FCG
+  iterations: 160 / 36 / 160 / 160. 100 steps from the solution move it by 3.3e-14 of u_max
 
 ---
 

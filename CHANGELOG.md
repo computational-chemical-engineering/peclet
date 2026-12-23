@@ -33,6 +33,23 @@ All notable changes to the peclet suite are documented here. The format is based
 
 #### Added
 
+- **`peclet.flow.SteadyStokes(solver)`: a direct solve of the steady Stokes equations, on the whole periodic box or on a region of it.**
+  `set_region(mask)` takes a cell mask; `solve(u, v, w, p, rtol=1e-10, max_iter=400, restart=40)` solves the region's velocities and
+  pressures with everything else held at the input, and returns `(u, v, w, p, result)` in physical units. The equations are the ones
+  `step()` is stationary for (same cut-cell stencil, same divergence), so no time march is needed: 100 further steps move the solution by
+  3.3e-14 of the largest velocity. Restarted flexible GMRES with a block-triangular preconditioner built on flow's velocity and
+  pressure multigrid; runs on the device and under MPI. A 64³ crop of a packed bed of cubes (3.3e5 unknowns) takes 46 iterations.
+  *Scope:* staggered `Solver`, cut-cell pressure, `set_advection(False)`, single phase, constant density and viscosity, a periodic box,
+  static geometry (`rebuild_geometry()` after a new instance transform) and static cell forces. Everything else is refused by name: `SolverColocated`, advection, VoF, variable properties, porous continuity, drag,
+  domain boundary conditions, the ghost projection or fluid-only constraint, the non-incremental scheme, moving instances, phase change
+  or a divergence source, `set_superficial_velocity`. `solve` also refuses when density, viscosity, dt, the geometry, the wall slip, the
+  momentum stencil or the partition changed since `set_region`. Held data with a net flux into a closed component is reported as
+  `'inconsistent'` and the input is returned. Tuning setters and the set-up record: `SteadyStokes.diagnostics`. Guide: `doc/steady_stokes.md`.
+  *Convergence:* 30 to 70 iterations is usual, but some regions of a dense cube bed need a longer restart: one of 6.9e5 unknowns took 1393
+  iterations with `restart=40` and 123 with `restart=63`. `result.reason` says `'max_iterations'` when the solve stopped at `max_iter`.
+- **`diagnostics.steady_residual(u, v, w, p)`**: the residual of those steady equations for given fields (internal units, developer tier). It
+  rebuilds the momentum stencil at every call, so a mode that was on earlier and is off now (implicit advection, variable viscosity or
+  density, porous continuity, a stopped wall) leaves nothing behind in the residual or in `SteadyStokes`.
 - **The MG-PCG and flexible-CG pressure drivers re-check their true residual once per solve** — a
   safety net: a solve that capped, broke down, or stopped above max(10·rtol, 1e-8)·r0 is counted
   and reported on stderr instead of returning a wrong field silently. Since A3 (the SPD V-cycle)
@@ -45,6 +62,10 @@ All notable changes to the peclet suite are documented here. The format is based
 
 #### Changed
 
+- **`march_to_steady` accelerates static cell force fields.** `force_x|y|z`, written after `enable_cell_force()` and before the march, are a
+  constant right-hand side like `set_body_force`; the accelerated march used to refuse them. Writing them during a march resets the
+  Anderson history. Still refused: a closure (`set_property_model`, `set_property_table`) that writes one of them every step. Marches without cell
+  forces are bitwise unchanged.
 - **Behaviour change — "sharp viscous interface": the viscous stress at a VoF interface is the
   sharp conservative operator by default.** `set_vof_viscous_interface("auto" | "sharp" |
   "averaged")`, default `"auto"`: on the staggered `Solver`, with VoF, a varying μ = LinearMix(C)
