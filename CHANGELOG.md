@@ -182,6 +182,26 @@ All notable changes to the peclet suite are documented here. The format is based
 
 #### Fixed
 
+- **Fix (porous flow with walls, no solid, no drag):** the momentum operator had no porosity while the right-hand side had it.
+  Affected: `set_porous_continuity(True)` with domain BCs, without a solid and without `enable_drag`, with advection off (every
+  solver) or with `set_velocity_solver('multigrid')`; for example `CfdDem(porous=True, implicit_drag=False, advection=False)`
+  in a box with walls. Test: mean u 4.31e-3, right 1.070e-1 (Stokes). **Results change** for these runs (flow cf79612). ctest `porous_walls_momentum`.
+- **Fix (`set_mu` after `set_property_mode('variable')`):** the default viscosity field kept the old value. Affected: runs that
+  never write the 'mu' field and call `set_mu` after choosing the mode. Test: velocity off by 29 % and 33 %, now bitwise that of the new
+  viscosity. **Results change** for these runs; a field written by the user or a closure is never touched (flow e7e2349). ctest `late_scalar_viscosity`.
+- **Fix (exact wall crossings after a rebalance):** `diagnostics.set_exact_crossings_from_scene` was lost on ranks whose cell count
+  changed and wrong on the others. Test, against a run without the rebalance: 3.6e-2 of max|u| at np 2 and 7.3e-2 at np 3, now below 4e-16.
+  **Results change** for these runs. Crossings from `set_exact_crossings` are now dropped on all ranks when a block moves (flow 741c684).
+  ctest `exact_crossings_rebalance_np2`, `_np3`. Still open: a wall crossing on a grid segment between two blocks is read wrongly at np > 1.
+- **Fix (collocated grid, walls, no solid, 'multigrid' selected):** the setting made the advection explicit, although the grid always runs
+  the 'gauss_seidel' sweeps there. Test: velocity off by 2.8e-2 after 50 steps, NaN at 7 cells per step; now bitwise 'gauss_seidel'.
+  **Results change** for these runs (flow 94a973e). ctest `velocity_mg_walls_fallback`.
+- **Fix (`diagnostics.velocity_solver()`, `velocity_multigrid_active()`):** they returned the setting; they now name the solver that runs. A
+  selected 'multigrid' that is replaced by 'gauss_seidel' is reported once on stderr. No result changes (flow 4ea0139). ctest `velocity_solver_name`.
+- **Fix (collocated default scheme):** after a fallback from 'ghost' to 'gauge-exact' (variable density, VoF, domain BCs, ...) the
+  next geometry build or rebalance returned to 'ghost'. Affected: runs with the default scheme; with surface tension `step()` then
+  refused to run, otherwise the scheme changed (test: 2.5e-2 of max|u|). The fallback is now kept, and VoF enabled before the geometry
+  also selects 'gauge-exact'. **Results change** for these runs, not for an explicit scheme (flow dfb6d0e). ctest `collocated_auto_kept`, also np 2.
 - **Fix (momentum stencil after a mode is switched off):** the constant-coefficient steps that followed
   `set_property_mode('constant')`, `set_density_mode('constant')`, `set_porous_continuity(False)` or switching
   implicit advection off kept solving with the last mode's stored momentum stencil until the next `set_dt` /
@@ -213,23 +233,21 @@ All notable changes to the peclet suite are documented here. The format is based
   the old setup and crashed. It is now rebuilt (flow 0e88ccf). ctest `velocity_mg_rebuild`, also at np 2.
 - **Fix (geometry or variable viscosity set before the first `set_dt`, physical domain):** the wall velocity of a moving body
   and the default viscosity field of `set_property_mode('variable')` kept the old time unit (tests: max|u| 88 instead
-  of 0.69, and 9.0e-4 instead of 0.108). Both now follow the units fixed by the first `set_rho` / `set_dt` (flow 01b891c, 6a88470);
-  the default viscosity field still ignores a `set_mu` made after the mode is chosen (open). Runs that call `set_dt` first are
+  of 0.69, and 9.0e-4 instead of 0.108). Both now follow the units fixed by the first `set_rho` / `set_dt` (flow 01b891c, 6a88470).
+  Runs that call `set_dt` first are
   unchanged. `field_view('mu')` of that default field before the scales are fixed now raises an error. ctest `late_time_unit`.
 - **Fix (ghost projection switched off after the geometry):** `set_ghost_projection(False)` or another collocated scheme
   after the geometry kept the ghost projection's binary face openness (staggered: the run diverged; collocated: velocity
   off by 2 %, divergence 3e-2). The geometric openness is now restored (flow 61d0a0c). ctest `ghost_projection_off`.
 - **Fix (explicit velocity multigrid with walls and no solid):** drag, variable density and implicit advection were
   dropped from the momentum solve (test with drag: mean u 7.4e-2 instead of 2.0e-4; the lid-driven cavity converged to a wrong
-  state). On the staggered grid these runs now give the 'gauss_seidel' result, which is the solver that runs there; on the
-  collocated grid with walls and no solid, selecting 'multigrid' still turns implicit advection off (open) (flow 0627383). ctest
+  state). On the staggered grid these runs now give the 'gauss_seidel' result, which is the solver that runs there (flow 0627383). ctest
   `velocity_mg_walls_fallback`.
 - **Fix (dynamic contact angle in a physical domain):** `mu_liquid` kept the time unit in force at the call and `sigma` was never
   converted, so the capillary number of the contact line was wrong. **Results change** for physical-domain runs that
   pass `sigma`, or that call `set_contact_angle_dynamic` before the first `set_rho` or `set_dt` (flow 9f25b03).
 - **Fix (body owners after a rebalance):** the deprecated `hydro_force_torque` returned zeros after a rebalance that changed the block
-  size, and used the wrong owners after a move to a block of the same size (flow 9dabaac). Exact wall crossings taken from the
-  scene (`diagnostics.set_exact_crossings_from_scene`) are not carried over a rebalance (open).
+  size, and used the wrong owners after a move to a block of the same size (flow 9dabaac).
 - **Fix (collocated variable density or VoF, automatic fallback from
   the ghost projection):** the fallback kept the binary face openness. **Results change** for collocated runs that stay in variable
   density or VoF, with aperture order 1, cut faces and no solid cell centre (the probe runs at the default order 2 are bit-identical): max u by 5e-6 to 8e-5 relative, div/u from about 1e-3 to 1e-13
