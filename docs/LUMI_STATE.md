@@ -7,6 +7,8 @@ Marks: [LUMI] read on LUMI's pages on 2026-12-22; [inf] inference, not tested.
 
 ## 1. Position and next action
 
+- **LUMI is closed to users** for security repairs since 22/23 December 2026, no reopening date (LUMI service status, 23 December). If it
+  stays closed until the maintenance of 11 January, package A drops out and B comes first.
 - **Nothing has run on AMD hardware.** Scripts and image recipe are ready; all modules compile for `gfx90a` on ROCm 7.2.4.
 - **Release 1.5.0 needs too much memory for 384^3 cells on one GCD** (fact 6). Solved after the release: `flow` b1443ea (23 Dec) stores
   the cut-cell data for the cut cells only. The runs at 384^3 need a build of `main` or the next release; with 1.5.0, 320^3 per GCD.
