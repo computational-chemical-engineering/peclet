@@ -20,8 +20,9 @@ conventions, and the same interfaces.
 | `dem` | **Lagrangian** | Particles (DEM/XPBD), SoA on GPU | Extensively developed |
 | `voro` | **Mixed** | Moving particles + their Voronoi cells (Lagrangian carriers, Eulerian-like fluxes across cell faces); also a mesh generator + Navier–Stokes on the Voronoi mesh | Developed; Kokkos + nanobind Python |
 | `pnm` | Eulerian post-processing | Pore/throat network extracted from an SDF grid (watershed), network flow from a `flow` DNS | Developed; split out of `flow` 2026-07 |
-| `coupling` | **Coupled** | `flow` + `dem` in one process: unresolved (volume-averaged drag, void fraction) and resolved (cut-cell reaction) two-way coupling | Developed; distributed when both are |
+| `coupling` | **Coupled** | `flow` + `dem` in one process: unresolved (volume-averaged drag, void fraction) and resolved (cut-cell reaction) two-way coupling | Developed; the unresolved driver is distributed, the resolved one runs on one rank |
 | `amr` | **Eulerian, adaptive** | Block-local-Morton octree (per-block octree, distributed octree with leaf/field rebalance, solution-adaptive refinement) carrying a collocated cut-cell Navier–Stokes solver (ghost projection, mixed-level cut band, AMR multigrid/BiCGStab) | Under development; split out of `core/amr/` with its history 2026-09-10 (QUALITY_PLAN G.2); depends on `core` + `morton` only |
+| `geom` | Geometry authoring | Scenes of SDF shapes (CSG), baked grids, mass properties; host only | Developed; split out of `core` 2026-09 |
 | `morton` | Primitive | Z-order codes / spatial index | Mature |
 
 (`block_decomposer`, the original source of the shared MPI layer, has been **retired/archived**; its
@@ -40,8 +41,8 @@ decomposition (all use the same block decomposition) nor the geometry (all use t
                    │             │                │
                    ▼             ▼                ▼
             ┌──────────────────────────────────────────────────────────┐
- core       │                   core                         │   new shared repo
-            │  decomposition · halo (async MPI) · geometry/SDF · ibm   │
+ core       │                   core                         │   shared repo
+            │  decomposition · halo (async MPI) · geometry/SDF · scheme│
             │  solver (face-CSR, BiCGStab, colouring, GraphAMG) · vof  │
             │  common types/conventions · python (nanobind bridge)     │
             └──────────────────────────────────────────────────────────┘
@@ -81,8 +82,8 @@ depends on primitives. No method depends on another method; primitives depend on
 - **geometry/SDF** — one signed-distance representation (analytic shapes + grid SDF), VTI/VTP I/O, the
   shared sign convention (negative inside solid). All three methods already use SDFs; this unifies
   them.
-- **ibm** — the common Immersed Boundary Method interface: cut-cell / boundary data derived from an
-  SDF, consumed by Eulerian solvers (and the point-shell collision analog in `dem`).
+- **scheme** — shared kernels of the immersed-boundary method: cut-cell and ghost closures derived from an
+  SDF, used by the Eulerian solvers.
 - **python** — the shared **nanobind** zero-copy array bridge (`peclet::core::python`,
   `include/peclet/core/python/ndarray_interop.hpp`) so every method exposes Python the same way (array shapes,
   ownership, naming). Host Views/vectors export as NumPy without a copy; device Views export as DLPack
@@ -92,7 +93,7 @@ depends on primitives. No method depends on another method; primitives depend on
 
 - **flow (Eulerian):** the global MAC grid is partitioned by `decomposition`; each rank owns a block
   with ghost cells; per-step it exchanges grid-field halos through the **persistent neighborhood**
-  path; SDF geometry + IBM come from `geometry`/`ibm`. First solver to be wired in (most grid-native).
+  path; SDF geometry and cut-cell closures come from `geom`/`scheme`. First solver to be wired in (most grid-native).
 - **dem (Lagrangian):** particles are owned by the block containing them; per-step it does
   **particle migration** (NBX path) + **ghost-particle** exchange near block boundaries; collision
   geometry uses the shared SDF. Reuses its existing ArborX broad-phase locally inside a block.
@@ -105,7 +106,7 @@ depends on primitives. No method depends on another method; primitives depend on
   extraction on the gathered grid.
 - **coupling (flow + dem):** one shared `BlockDecomposer` for the grid and the particles; the
   particle→grid deposition uses the add-reduce halo (`exchange_field_add`) and the grid→particle
-  interpolation the ordinary ghost exchange, so the coupled step is distributed whenever both codes
+  interpolation the ordinary ghost exchange, so the unresolved coupled step is distributed whenever both codes
   are.
 
 ## What stays method-specific

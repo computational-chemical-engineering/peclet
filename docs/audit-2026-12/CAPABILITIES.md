@@ -1,0 +1,86 @@
+# What each package can do (audit of 27 December 2026)
+
+State of `origin/main`: core d385bb0, geom 7495009, amr 29cd1c7, morton b4cc5e9, flow d719ddd, pnm 0d1ef44, dem 8e29ecb, voro d2363eb, coupling 9daf8d2.
+Words: **yes**, **partly**, **no**, **?** (unknown), **-** (does not apply). "Yes" means a named test or measured number exists; a sentence in a document does not count.
+The numbers in brackets point to the evidence below the table. Full evidence per package, with file and line: `parts/A.md` (core, geom, morton, amr, coupling) and `parts/B.md` (flow, pnm, dem, voro); where this page differs from them, this page is later.
+
+| | core | geom | morton | amr | flow | pnm | dem | voro | coupling |
+|---|---|---|---|---|---|---|---|---|---|
+| OpenMP [1] | yes | - | partly | yes | yes | yes | yes | yes | yes |
+| CUDA, last full pass known [2] | 18 Nov | - | ? | Sept | 22 Dec | **8 Dec, at main** | 15 Nov | **27 Dec, at main** | 23 Oct, 3 tests only |
+| HIP [3] | compiles | - | headers only | compiles | compiles | compiles | compiles | compiles | compiles |
+| MPI [4] | yes, np 8 | - | - | yes, np 8 | yes, np 4 (four tests at 8) | yes, np 4 | yes, np 8 | **partly** | **partly** |
+| the same on any number of ranks [5] | bitwise | - | - | 3e-7 | 1e-11 to 2e-5 | 1e-13 | statistically | 1e-12 | 6e-8 |
+| MPI from GPU to GPU without the CPU [6] | partly | - | - | partly | partly | partly | partly | no | through flow, dem |
+| load balancing [7] | yes | - | - | yes | yes | no | yes | no | yes |
+| boundaries other than periodic [8] | open | - | - | **no** | yes | **no** | yes | only an immersed solid | as flow |
+| Lees-Edwards shear [9] | no | - | - | no | no | no | no | no | no |
+| precision [10] | template | double | integer | double | double (float inside) | mixed | **float** | double | mixed |
+| restart from a file [11] | no | - | - | no | partly | - | partly | no | no |
+| Python API: complete, with type stub [12] | halo only | yes | partly, no stub | partly | yes | yes | partly | yes, **no stub** | yes, no stub |
+| wheels: CPU / CUDA [13] | source only | CPU | CPU | source only | both | both | both | both | source only |
+| tests registered [14] | 79 + 124 + 11 | 155 | 29 + 9 | 131 | 343 | 29 | 308 | 49 | 97 |
+| of these never run on GitHub [15] | np 8 | byte gate | Kokkos test | np 8, parity | np 3, 3 GPU gates | 2 | 41 (np 8) | - | all MPI |
+| validated against theory or experiment [16] | - | by core | yes | yes | yes | **partly** | yes | yes | yes; resolved: only a gallery page |
+| scaling measured on several GPUs [17] | - | - | - | no | 32 | no | partly | yes | no |
+
+## Physics
+
+| | today | not there |
+|---|---|---|
+| flow | incompressible flow, staggered and collocated; cut-cell solids, moving bodies; two-phase (VoF) with wetting and phase change; porous continuity; scalars with walls and conjugate solids, natural convection through a cell force; march to steady state, direct steady Stokes | energy with reaction, density that follows temperature; reactions (built, not landed); contact between conducting bodies |
+| amr | Stokes and Navier-Stokes around cut-cell solids, one fluid | inflow, outflow, walls at the domain edge; force on a solid in Python; scalars (code without a user interface); two phases |
+| dem | impulse solver (friction, restitution, multilevel, sleeping), Hertz-Mindlin, growth, thermostat, any shape by SDF | contact and wall forces for the user; cohesion was not found |
+| voro | Voronoi and power cells, compressible flow on moving cells, incompressible flow on fixed cells, mesh optimisers | two phases (in work); distributed flow from Python |
+| pnm | pores and throats by watershed or by Morse theory (exact, for unions of spheres, boxes, cylinders in a cubic periodic box), network flow, junction law with adjoint | a sample that is not periodic; public distributed solve |
+| coupling | gas with unresolved particles (8 drag laws, porous or not), gas with resolved spheres | heat and mass; lift; other shapes in the resolved driver; parallel resolved driver |
+
+## Known wrong or misleading results (27 December)
+
+| Package | What | Known how | State |
+|---|---|---|---|
+| dem | `export_sdf` places the field wrongly in the file: stretched by r/(r-1), up to half a voxel per axis | measured | open |
+| dem | `write_vtp`, `export_lammps`: in a bed of several shapes every grain is written with the base radius of the largest shape | measured (VTP) | open |
+| dem | speed threshold for contacts with several points: shaped grains lose support in the default mode | read | fix in work |
+| dem | `step()` after `init_mpi`: each rank computes alone, no message | read | open |
+| dem | the overlap correction runs away in some dense beds | measured | designed, waits for a signature |
+| flow | force on single bodies that touch | measured | fixed, lands 28 December |
+| flow | implicit drag in cells cut by an immersed wall: -86 to +78 % of the gas velocity there at strong drag | measured against an exact solution | open |
+| flow | without `set_dt` it runs with dt = 50, no message | measured | open |
+| flow | the velocity multigrid can stop too early without a message (8 of 240 cases, more levels than the default) | measured | open |
+| flow | after a rebalance with physical units distances to walls are scaled again; moving bodies then give a wrong flow | measured | fixed on a branch (reacting pellets) |
+| flow | two-phase in 3-D: the admitted time step can let the liquid fraction leave 0..1 (-0.12 in a constructed case) | measured | being studied |
+| flow | `set_velocity` before the first `set_dt` is mis-scaled | recorded, not repeated here | open |
+| flow | the fluid leaks through a plate one cell thick (staggered); collocated grid on 16 ranks or more unresolved | measured; recorded | open |
+| flow | the surface-traction force is wrong on moving bodies with domain walls or implicit advection | recorded, not repeated here | open; the default reaction force is right |
+| coupling | `ResolvedCfdDem` under mpirun: each rank sees its own particles only, no message | read | open |
+| coupling | text of `buoyancy=` is the wrong way round | derived, measured | fixed, lands 28 December |
+| amr | net momentum created where coarse and fine cells meet | measured | in work |
+| amr | `set_dt` after `set_solid` gives an inconsistent step; `step(10)` is one step with ten iterations | read | open |
+| voro | on CUDA, wall cells with capacity 128/256 off by up to 22 %; avoided by using 64/112 | measured, September | open, cause unknown |
+| voro | `optimize_pore_mesh` aborts on CUDA | measured | in repair |
+| pnm | `origin_zyx` is the center of the first cell, flow's and dem's domain origin is the corner: pores shift by half a cell if one passes the other; the README does not say it | read | open |
+
+**In the released versions, besides the rows above:** flow 1.4.0 has three silent faults in cut-cell scalars, repaired on main on 23 December (a wall exactly on cell faces carries no flux; wrong body after a rebalance; stale read-outs). amr 0.2.0 does not compile for CUDA.
+
+## Evidence
+
+1. GitHub test runs on the commits above, all green; pnm's separate format check is red since 8 December. morton: the Kokkos test is in no GitHub job.
+2. **There is no file that records GPU passes**; these dates come from logs, commit messages and release notes. core: 105 tests on 18 November. amr: 99/100 in September; it did not compile with nvcc between 23 September and 24 October. flow: 294 tests, 0 failed, 2 skipped, on 22 December;
+   three landings since then had partial runs. pnm: 29/29 at 0d1ef44. dem: 304/304 at `256ac4b`. voro: 31/31 and 18/18 at d2363eb. coupling: 3 of its 97 tests; no GPU record for its parallel scripts and the resolved driver. morton: one undated timing.
+3. The container build of 22 December compiles them (morton only as headers inside the others). Nothing has run on an AMD GPU (`LUMI_STATE.md`).
+4. core `grid_halo_np*`; amr `amr_distributed_flow_np*`; flow `tests/kokkos_mpi`; pnm `pnm_mpi_np*`; dem `position_agreement_np*`; voro `test_flow_mpi`: from Python only the tessellation is distributed; coupling: `CfdDem` yes (six scripts, np 1, 2, 4), `ResolvedCfdDem` no.
+5. Tolerances as written in those tests. dem: np 1 against serial 8.5e-5 after 15 steps, more ranks agree in the statistics and in converged positions (1e-4 R).
+6. core `grid_halo.hpp:130-146`: automatic if the MPI library reports CUDA support, else an environment variable. flow's coarsest solve, dem's migration and pnm's network solve go through the CPU. No GPU test of this path was found.
+7. core `test_aligned_weighted_mpi`; amr `amr_distributed_rebalance_np*`; flow `redistribute_mpi` (diagnostics tier); dem `rebalance_np*`; coupling `test_mpi_rebalance.py`.
+8. flow `bc`, `openbc_solid`; dem planes, SDF walls, moving walls; amr `docs/ROADMAP.md` E2; pnm `docs/network_solve.md`.
+9. Described in `CONVENTIONS.md:30`, in no code.
+10. dem: float only, no switch. flow: double, with float in the multigrid preconditioner on GPUs. pnm: geometry float, flow data double. coupling: grid double, particles float.
+11. flow: `pressure_restart`, `balanced_force_restart` test pieces; `set_state` loses the pressure; no list of the complete state. dem: getters for motion, none for shape, material, particle number, contact history.
+12. Stub tests: flow, pnm, dem, geom, core, amr. Missing in Python: amr force and scalars; dem contact forces, wall forces, contacts, particle numbers; morton range search.
+13. PyPI on 27 December, and the release workflows. **Main is ahead of the released version by** 427 commits (flow), 143 (dem), 53 (voro), 43 (pnm), 34 (amr), 24 (core).
+14. From the GitHub logs, not from the README files (their counts are wrong in most packages).
+15. `ci.yml` of each package. All packages with tests are tested there against core main; users get the pinned core. Against the pin, voro builds, dem compiles one file, flow and pnm only configure, amr and coupling do nothing.
+16. flow: Poiseuille, cavity, Taylor-Green as tests, Zick-Homsy only as a script; dem: Hertz, cone friction, cooling rate; voro: Zick-Homsy, Taylor-Green; amr: Zick-Homsy, Taylor-Green; coupling: Stokes, Schiller-Naumann, Ergun. pnm: flow through the network against flow (script), no other code or experiment. The resolved
+    coupling is tested for its arguments only; its two physics scripts no longer run; one gallery page compares a spinning sphere with a prediction.
+17. flow: 1 to 32 H100, 64 % weak efficiency, 1.81 billion cells (September); voro: 80 % weak efficiency; dem: `docs/multi_gpu_testing.md`.
