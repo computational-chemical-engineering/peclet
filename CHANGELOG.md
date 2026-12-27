@@ -356,6 +356,12 @@ All notable changes to the peclet suite are documented here. The format is based
   ties occur: 10 of the default-path `tests/regression/state_hash.py` lines (`network_flow` throat_flow/throat_area)
   differ from pnm 1.0.3. More than 4 tied patches raise.
 
+#### Fixed
+
+- **The umbrella's `pnm` pointer was wrong since `1fc2131` (2026-12-08)**: that commit names pnm `0d1ef44` but recorded
+  `3f646ed` (2026-11-17), so an umbrella checkout had a pnm without the Morse route, the network flow solve and
+  `labels=`. It now records `85cea18` (`0d1ef44` plus line breaks in three files). pnm's own main was right throughout.
+
 ### `peclet-amr`
 
 #### Changed
