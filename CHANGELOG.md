@@ -361,6 +361,9 @@ All notable changes to the peclet suite are documented here. The format is based
 - **The umbrella's `pnm` pointer was wrong since `1fc2131` (2026-12-08)**: that commit names pnm `0d1ef44` but recorded
   `3f646ed` (2026-11-17), so an umbrella checkout had a pnm without the Morse route, the network flow solve and
   `labels=`. It now records `85cea18` (`0d1ef44` plus line breaks in three files). pnm's own main was right throughout.
+- **`SDFReader.read_vti` refuses a header with missing or unreadable numbers** (pnm `fba4eb1`). An incomplete `Origin` or
+  `Spacing` was read without an error and gave wrong positions or cell sizes. A file without `Spacing` is now refused too;
+  a missing `Origin` stays 0 0 0.
 
 ### `peclet-amr`
 
