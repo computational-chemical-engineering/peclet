@@ -359,6 +359,13 @@ The wheel builds against core v1.8.1 (was v1.3.0).
   the gravity (PGS) path, friction and the Hertz engine are bitwise unchanged. GPU cost about +1 %
   per step. Design and evidence: `dem/docs/impulse_contact_point.md`.
 
+#### Fixed
+
+- **Impacts of sampled shapes at zero gravity: the search for the contact point ends when it has converged**, with at most 8
+  steps instead of a fixed 4. For bodies with two different curvatures 4 steps could miss the point: of 1001 ellipsoid impacts 4
+  missed their restitution limit, now none; the largest energy error falls from 1.9e-3 to 2.8e-4. No measurable cost (GPU, 12
+  start states: -0.1 +- 0.3 % per step). Results of such impacts change slightly; analytic shapes and runs under gravity do not.
+
 ### `peclet-pnm`
 
 #### Added

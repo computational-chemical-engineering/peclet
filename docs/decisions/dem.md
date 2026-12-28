@@ -1663,6 +1663,11 @@ PSOR would have a unique least-displacement fixed point and legitimate over-rela
 - source: dem `e76a64c` (merge of branch impulse-point); `dem/docs/impulse_contact_point.md` (design, gates, results); Desk card dem-impulse-point-cost (A, 2026-12-19)
 - decided: 2026-12-18 (landed 2026-12-20)
 - status: settled
+- amended: 2026-12-24 (USER, Desk card dem-contact-stop-land, option A; dem `042fed1`): the search takes at most 8 steps and
+  ends at the first secant step shorter than 0.01 grid spacings, instead of a fixed 4. Four are too few for two different
+  principal curvatures (4 of 1001 ellipsoid impacts missed their restitution limit); 8 without the stop are worse (149):
+  past convergence the secant is round-off, reads as a flat face, and the point falls back to the centroid. With the stop
+  0 of 1001. Do not raise the step count without the stop: ctest `contact_point`.
 - quote: |
     In the g = 0 one-shot restitution solve, a grid-SDF manifold's single impulse acts at one refined
     contact point: the deepest point of the probe body's surface in its target (wall plane, wall SDF or
