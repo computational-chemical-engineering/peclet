@@ -35,26 +35,32 @@ The numbers in brackets point to the evidence below the table. Full evidence per
 | pnm | pores and throats by watershed or by Morse theory (exact, for unions of spheres, boxes, cylinders in a cubic periodic box), network flow, junction law with adjoint | a sample that is not periodic; public distributed solve |
 | coupling | gas with unresolved particles (8 drag laws, porous or not), gas with resolved spheres | heat and mass; lift; other shapes in the resolved driver; parallel resolved driver |
 
-## Known wrong or misleading results (27 December)
+## Known wrong or misleading results (27 December, states of 29 December)
 
 | Package | What | Known how | State |
 |---|---|---|---|
-| dem | `export_sdf` places the field wrongly in the file: stretched by r/(r-1), up to half a voxel per axis | measured | open |
-| dem | `write_vtp`, `export_lammps`: in a bed of several shapes every grain is written with the base radius of the largest shape | measured (VTP) | open |
-| dem | speed threshold for contacts with several points: shaped grains lose support in the default mode | read | fix in work |
-| dem | `step()` after `init_mpi`: each rank computes alone, no message | read | open |
+| dem | `export_sdf` places the field wrongly in the file: stretched by r/(r-1), up to half a voxel per axis | measured | repaired on main, 29 December |
+| dem | `write_vtp`, `export_lammps`: in a bed of several shapes every grain is written with the base radius of the largest shape | measured (VTP) | repaired on main, 29 December |
+| dem | speed threshold for contacts with several points: shaped grains lose support in the default mode | read | repaired on a branch, lands next |
+| dem | `step()` after `init_mpi`: each rank computes alone, no message | read | repaired on main, 29 December |
+| dem | sleeping grains (on by default since 0.5.0) ignored outside forces, a new gravity or box and moved supports: a settled bed did not move under gas | measured | repaired on main, 29 December |
+| dem | with sleeping on, grains of a settled bed creep into the floor (up to 22 % of their radius in a poured bed) and into each other (17 % of a diameter); `max_overlap` leaves sleepers out | measured | cause known, in repair; until then `set_sleeping(False)` |
 | dem | the overlap correction runs away in some dense beds | measured | designed, waits for a signature |
-| flow | force on single bodies that touch | measured | fixed, lands 28 December |
-| flow | implicit drag in cells cut by an immersed wall: -86 to +78 % of the gas velocity there at strong drag | measured against an exact solution | open |
-| flow | without `set_dt` it runs with dt = 50, no message | measured | open |
-| flow | the velocity multigrid can stop too early without a message (8 of 240 cases, more levels than the default) | measured | open |
+| flow | force on single bodies that touch | measured | repaired on main, 28 December |
+| flow | implicit drag in cells cut by an immersed wall: -86 to +78 % of the gas velocity there at strong drag | measured against an exact solution | repaired on a branch, lands 29 December |
+| flow | without `set_dt` it runs with dt = 50, no message | measured | repaired on a branch, lands 29 December |
+| flow | the velocity multigrid can stop too early without a message (8 of 240 cases, more levels than the default) | measured | a warning on a branch, lands 29 December |
 | flow | after a rebalance with physical units distances to walls are scaled again; moving bodies then give a wrong flow | measured | fixed on a branch (reacting pellets) |
 | flow | two-phase in 3-D: the admitted time step can let the liquid fraction leave 0..1 (-0.12 in a constructed case) | measured | being studied |
-| flow | `set_velocity` before the first `set_dt` is mis-scaled | recorded, not repeated here | open |
+| flow | `set_velocity` before the first `set_dt` is mis-scaled | recorded, not repeated here | repaired on a branch, lands 29 December |
 | flow | the fluid leaks through a plate one cell thick (staggered); collocated grid on 16 ranks or more unresolved | measured; recorded | open |
 | flow | the surface-traction force is wrong on moving bodies with domain walls or implicit advection | recorded, not repeated here | open; the default reaction force is right |
-| coupling | `ResolvedCfdDem` under mpirun: each rank sees its own particles only, no message | read | open |
-| coupling | text of `buoyancy=` is the wrong way round | derived, measured | fixed, lands 28 December |
+| coupling | `ResolvedCfdDem` under mpirun: each rank sees its own particles only, no message | read | raises on a branch, lands 29 December |
+| coupling | text of `buoyancy=` is the wrong way round | derived, measured | repaired on main, 28 December |
+| coupling | `CfdDem` reads the gas velocity half a cell away from each grain (all versions): total drag off by up to 1.6 % in small uneven beds, single layers by up to 20 % | measured | repaired on a branch, in test |
+| coupling | `CfdDem` on several ranks: a rank without grains passes old drag values to its neighbor; a bed that ends at an empty block blew up on 2 ranks | measured | repaired on a branch, in test |
+| amr | one rank, a solid, and an octree origin other than (0,0,0): the pressure solve uses a displaced solid (velocity 1 to 4 % off, or divergence) | measured | repaired on main, 28 December |
+| amr | `set_outer_iterations(n > 1)` on several ranks can hang | measured | repaired on main, 28 December |
 | amr | net momentum created where coarse and fine cells meet | measured | in work |
 | amr | `set_dt` after `set_solid` gives an inconsistent step; `step(10)` is one step with ten iterations | read | open |
 | voro | on CUDA, wall cells with capacity 128/256 off by up to 22 %; avoided by using 64/112 | measured, September | open, cause unknown |

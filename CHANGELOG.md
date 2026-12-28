@@ -360,6 +360,12 @@ The wheel builds against core v1.8.1 (was v1.3.0).
 
 ### `peclet-dem`
 
+#### Added
+
+- `Simulation.solver_iterations` (read-only): the (position, velocity) iterations.
+- One `UserWarning` when gravity or an external force acts with 0 velocity iterations (the default: the velocity of grains at rest then
+  grows as g t), and one when `step_mpi` runs without the sleeping that is switched on. No result changes.
+
 #### Changed (named numerics change)
 
 - **The impulsive (`g = 0`) restitution solve applies a grid-SDF body's impulse at a refined contact
@@ -373,6 +379,18 @@ The wheel builds against core v1.8.1 (was v1.3.0).
   per step. Design and evidence: `dem/docs/impulse_contact_point.md`.
 
 #### Fixed
+
+- **Sleeping grains did not react (results change).** A sleeping grain ignored external forces, a new gravity, box, size or state, and
+  supports that were moved or taken away: a settled bed did not move when gas was blown through it. All of these wake the bed now, and while
+  an external force acts or a wall has a surface velocity nothing sleeps, so such runs are slower.
+- **Kept pair lists** (`set_verlet_skin`, `step_hertz`) missed contacts after a change of size, after `compute_overlaps`, and after an
+  impulse step.
+- `step`, `relax` and `step_hertz` raise on a simulation distributed over several ranks; they moved each rank's grains as if alone.
+- The thermostat of `step_mpi` uses one temperature for all ranks.
+- `write_vtp` and `export_lammps` write each grain's own radius and shape; `export_sdf` places its samples on the cell centers;
+  `get_sdf_grid` draws boxes and is right for voxels with unequal sides.
+- `set_sdf_shape` with an empty shell samples one from the field; it crashed.
+- An exception in the solve no longer leaves sleepers with a hundred times their mass.
 
 - **Impacts of sampled shapes at zero gravity: the search for the contact point ends when it has converged**, with at most 8
   steps instead of a fixed 4. For bodies with two different curvatures 4 steps could miss the point: of 1001 ellipsoid impacts 4

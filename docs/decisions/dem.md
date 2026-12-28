@@ -1684,3 +1684,23 @@ PSOR would have a unique least-displacement fixed point and legitimate over-rela
 - why: the centroid of the first shell points to cross is off the true contact point by up to the shell spacing, so the lever arm and the contact-point restitution of oblique non-spherical impacts were wrong and did not converge with the time step
 - supersedes: none. Open: patch clustering for multi-patch manifolds, the same point on the PGS path and for friction, a body on several walls in one manifold
 
+### Whatever acts on a sleeping bed from outside wakes it in the same substep, read from the data
+- area: dem
+- source: dem `3704c27`, `8334ad7`
+- decided: 2026-12-29 (USER, Desk card dem-silent-land, option A)
+- status: settled
+- decision: Before the predictor, one reduction over the owned bodies (`outsideChanges`) asks whether any body carries an
+  external force or torque, and whether the position, orientation, velocity or spin of a body, asleep or awake, differs
+  from what the last substep left. A wall with a surface velocity counts as a load (host flag). A load: no sleeping in this substep and all bodies wake. A write: all bodies wake. Setters that
+  change what bodies rest on (gravity, domain, periodicity, size, growth, mass, inertia, shape, friction, plane, wall) ask
+  for the same wake.
+  A substep without sleeping (load, gravity off, set_sleeping(False), step_hertz, step_mpi) wakes every body.
+- rejected: a flag in the force setter (`extForceActive`, read in three places and never set): forces also come in
+  through the zero-copy view. Waking only the loaded body: the bodies around it stay 100 times heavier than they are.
+  Keeping the sleep flags through a substep without sleeping: bodies freeze in mid-air when sleeping resumes.
+- why: a settled sphere under 3 weights upward stayed at rest (z 0.500 instead of 0.892), and so did a settled bed under
+  a gas at 3 times the minimum fluidization velocity. Cost of the comparison on CUDA with an awake bed: 0.5 % of
+  a step at 4000 grains, 0.18 % at 100 000; on the host (one thread, 4000 grains) 0.36 %.
+- not changed: the wake threshold of 40 x the resting floor (entry "Sleep hysteresis ..."). A neighbour slower than
+  80 dt |g| does not wake a sleeper, and a hit does not travel through touching sleepers.
+- gate: `tests/python/test_sleeping.py`

@@ -376,7 +376,7 @@ is authoritative.
 
 ## dem — XPBD, contacts, packing
 
-110 in force, 7 superseded — full text in [`decisions/dem.md`](decisions/dem.md)
+111 in force, 7 superseded — full text in [`decisions/dem.md`](decisions/dem.md)
 
 ### In force
 
@@ -490,6 +490,7 @@ is authoritative.
 - **set_velocity_use_gs defaults to True; False reverts to legacy Jacobi**.  <sub>dem-colored-gauss-seidel-solver.md:13</sub>
 - **step(0.0) settling must skip the velocity solve, friction, and thermostat, and zero the growth velocity**. **Rejected:** running the full velocity pipeline during a dt==0 settle  <sub>packing-velocity-position-split.md:57</sub>
 - **step_mpi at np=1 on a periodic domain may change bitwise (wrap pairs were solved twice)**. **Rejected:** exempting np = 1 periodic from the ownership rule to keep it bitwise  <sub>dem/docs/mpi_momentum_conservation.md</sub>
+- **Whatever acts on a sleeping bed from outside wakes it in the same substep, read from the data**. **Rejected:** a flag in the force setter (forces also come through the zero-copy view); waking only the loaded body; keeping the sleep flags through a substep without sleeping  <sub>dem</sub>
 
 ### Superseded — history, do not re-derive the old reading
 
