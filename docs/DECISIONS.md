@@ -24,7 +24,7 @@ is authoritative.
 
 ## flow — Navier-Stokes, IBM, pressure/velocity solve
 
-295 in force, 45 superseded — full text in [`decisions/flow.md`](decisions/flow.md)
+296 in force, 45 superseded — full text in [`decisions/flow.md`](decisions/flow.md)
 
 ### In force
 
@@ -185,6 +185,7 @@ is authoritative.
 - **Owner-boundary attribution fix: remove shared-cell pressure from both sides of cross-owner faces**. **Rejected:** leaving the shared-cell pressure flux attributed through owner mid-surfaces  <sub>sdf-scene-campaign.md:82</sub>
 - **P1 passed: double-diagonal fallback retired as measurably worse, not merely unnecessary**. **Rejected:** the double-diagonal fallback (converges to the float-face operator, not the true one)  <sub>defect-correction-campaign.md:33-38</sub>
 - **PCG selector fixed; Chebyshev stays varRho/porous default (S0/S1 outcome)**. **Rejected:** PCG as the varRho/porous default driver  <sub>vof-campaign.md:172-201</sub>
+- **Per-body reaction force: the pressure is handed over at every change of owner, wall points included**. **Rejected:** skipping faces with a wall point (the force of touching bodies depends on the pressure constant); one reference pressure per contact  <sub>flow</sub>
 - **PV curvature fallback: one team per target cell, canonical-order accumulation (core pvFitTerm / pvFitAccum)**. **Rejected:** a warp reduction of the normal equations (changes the summation order); one team per  <sub>core</sub>
 - **Pairing lesson: stability needs (G,D) structural match, accuracy needs closure-value consistency — only the ghost architecture has both**. **Rejected:** Design B (star) — "SPD-but-scheme-unstable"; B+ gates ("dead")  <sub>collocated-attractor-campaign.md:35</sub>
 - **Part II phase-change architecture: Robin IHTR, PLIC plane-shift regression, transported-φ CLSVOF stays dead**. **Rejected:** hard T_sat interface condition; volume-source-in-C interface regression; transported-φ CLSVOF  <sub>vof-campaign.md:115-125</sub>

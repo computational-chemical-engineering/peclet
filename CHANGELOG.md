@@ -229,6 +229,13 @@ The wheel builds against core v1.8.1 (was v1.3.0).
 
 #### Fixed
 
+- **The force on single bodies that touch or nearly touch** (`hydro_force_torque_reaction`; **results change** for bodies closer than two
+  cells to another, or to a wall that is a body of the scene). It contained a part that depended on the constant in the pressure: 7 % of the
+  mean drag (rms) in a random packed bed at 20 cells per diameter, 3.5 % at 40; a sphere on the floor of a tank read 12 to 50 % of its
+  buoyancy, now 98.8 to 99.4 %. Totals, mean drag, single bodies and bodies more than two cells apart are unchanged. Also fixed: a grid plane
+  exactly midway between two bodies could leave its pressure on one of them, at any distance. Limits: walls at least three cells thick; shift a
+  packing that is aligned with the grid by 1e-4 of a cell (docstring). One force call takes a bit more than twice as long.
+
 - **Fix (moving bodies with implicit advection):** the moving-wall term of the momentum right-hand side was one Picard iteration old, and had no
   upwind part in the first step after `refresh_wall_velocity`, `rebuild_geometry` or a rebalance. Affected: moving scene instances with
   walls or open faces, or with `set_implicit_advection(True)`; worst when the geometry is rebuilt every step. Test, sphere and fluid moving together
@@ -436,6 +443,11 @@ The wheel builds against core v1.8.1 (was v1.3.0).
 
 - `CfdDem(advection=False)` now switches the gas advection off explicitly instead of relying on
   flow's former default (the default `advection=True` is unchanged).
+
+#### Documentation
+
+- `ResolvedCfdDem(buoyancy=)`: the text had it the wrong way round. `True` (the default) belongs to a fluid without gravity, the usual
+  periodic box; with gravity in the fluid equations use `False`, or the buoyancy is counted twice. Behaviour and default are unchanged.
 
 ## [1.5.0] — 2026-10-23 — a faster distributed VoF step, solids in scalar transport, and balanced partitions by default
 

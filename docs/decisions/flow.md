@@ -1618,7 +1618,7 @@ Do not reverse an entry here without recording a new decision that supersedes it
 - area: flow
 - source: sdf-scene-campaign.md:82
 - decided: 2026-08-31
-- status: settled
+- status: superseded in part 2026-12-24 by "Per-body reaction force: the pressure is handed over at every change of owner, wall points included" (wall faces are no longer skipped)
 - quote: |
     **§7 item 10 (OWNER-BOUNDARY ATTRIBUTION) RESOLVED 2026-08-31** flow `1d95260` (v4): per-body
     reaction attribution carried the pressure flux through the owner partition's mid-surfaces — ZERO in
@@ -5279,3 +5279,23 @@ Do not reverse an entry here without recording a new decision that supersedes it
 - rejected: a contact-line-aware sharp stress. The continuum is singular there, so no viscous operator is consistent.
 - revisit: on a G-B4 miss or a user request for sub-3-cell film accuracy.
 - provenance: architect design note; S4.2
+
+### Per-body reaction force: the pressure is handed over at every change of owner, wall points included
+- area: flow
+- source: flow `b84f7af` (transfer), `89a101b` (owner of a point), `522acfe` (limits); ctests `hydro_force_touching{,_np1,_np2,_np4}`
+- decided: 2026-12-24 (USER, Desk card flow-touching-force-land, option A)
+- status: settled
+- supersedes: "Owner-boundary attribution fix: remove shared-cell pressure from both sides of cross-owner faces", in the point
+  "wall faces skipped"
+- decision: `hydro_force_torque_reaction` moves the pressure from the one owner to the other at EVERY change of owner along a grid
+  line, also where one or both momentum points are wall points. A gap cell whose pressure no momentum point reads takes the mean of
+  its neighbours that have one, layer by layer from the rim of the gap. The owner of a point is found by the same expression as in
+  the momentum budget.
+- rejected: skipping faces with a wall point (the region of a body stays open next to a neighbour closer than two cells, and the
+  force depends on the constant in the pressure); one reference pressure per contact (needs a pair list and leaves the part that is
+  odd in the flow direction); transferring only faces with one fluid point (two thirds of the error at contact stays)
+- why: a constant p0 changed the force by (3 pi / 4) p0 D h per contact of two spheres: 7 % of the mean drag (rms) in a random bed
+  at 20 cells per diameter, 3.5 % at 40; a sphere on the floor of a tank read 12 to 50 % of its buoyancy, now 98.8 to 99.4 %
+- limits: walls at least three cells thick. A momentum point equally far from two bodies counts for one of them (lowest index): in a
+  packing aligned with the grid equal drags read 0.89 to 1.11 of their mean at 16 cells per diameter; a shift by 1e-4 of a cell
+  avoids it. core's owner rule stays; a cure is to share such points between the bodies inside flow.
