@@ -6,6 +6,52 @@ All notable changes to the peclet suite are documented here. The format is based
 
 ## [Unreleased]
 
+### `peclet-voro` 1.0.5
+
+No public Python name is added or removed. `diagnostics.build_report()` has one new key, `degenerate`.
+The wheel builds against core v1.8.1 (was v1.3.0).
+
+#### Fixed
+
+- **Boxes that are not cubes.** After a `step` (`Tessellation`, `Simulation`, `DistributedTessellation`), and in `energy_forces` and
+  `FlowSolver`, the nearest image of a neighbor was taken with one box length on all three axes (for the forces of weighted cells,
+  with `Lx`). The geometry across the other periodic boundaries was wrong; `FlowSolver` runs in such boxes gave NaN. Each axis now
+  has its own length.
+- **Boxes with few search cells on an axis** (fewer than 7 on the shortest): a few cells could lack a neighbor, without a warning.
+  Those cells are now built again from all seeds within half the shortest box length plus one search cell.
+- **A warning for cells that are not certified** now comes from `Tessellation.build` and `step`, `FlowSolver`, `Simulation` and
+  `DistributedTessellation`: a cell that reaches beyond half the box or beyond the examined seeds, or that is over a capacity.
+  `build(strict=True)` raises instead.
+- **Power cells with the seed outside** were returned empty, with zero volume, although they exist. They are now built.
+  A power cell that is really empty is exact: it is counted as `buried` in `build_report()`, no longer warns or raises, and `step`
+  looks for it again each time.
+- **Exactly cospherical seeds** (for example an exactly mirrored seed set): `build` could return a wrong partition with a clean
+  status (total volume off by 2e-2), or overflow. A topological rule now decides these cuts; `build_report()['degenerate']` counts
+  the cells it decided (they are valid, and `strict=True` does not raise for them). Seeds in general position give the same results
+  as before.
+- **Weighted tessellations in `energy_forces` and `FlowSolver`** were re-published with Voronoi bisectors in place of the radical
+  planes, that is with Voronoi geometry on the power topology.
+- **Facet connectors and volume derivatives of weighted cells** were scaled by a factor that depends on the weights. This also
+  entered `optimize_volume_mesh` with weights, which in a test case of 500 seeds now converges (maximum volume error 2.2e-15) where
+  it was at 1.0e-4 after 20 iterations.
+- **Results that depended on the thread count or the run.** Tessellations and face meshes built with several host threads could
+  differ in the last digits and in the order of facets; `energy_forces` and `minimize_interface` differed in the last digits between
+  runs on a GPU and between thread counts on the host. These now repeat bit for bit.
+- **`optimize_pore_mesh` on a GPU** aborted. It now runs.
+
+#### For C++ users
+
+- On CUDA, the SDF clip of cells with capacity 128/256 gave wrong volumes (nvcc drops the `=` copy of so large a cell). Cells are
+  now copied slot by slot. The Python module does not use this capacity.
+- The facet arrays of a cold build are stored in cell order; read them through the per-cell offsets.
+- `fv::GhostExchange::exchange`: a rank that sends and has no ghost cells now takes part.
+- Code-health changes restructure the sources and do not change results.
+
+#### Known limitations
+
+- The default method of `optimize_pore_mesh`, `graphamg`, is sensitive to rounding: the optimized positions on a GPU and on the
+  host differ by up to 2.2e-4 of the box.
+
 ### `peclet-core` 1.8.0, 1.8.1
 
 #### Added
