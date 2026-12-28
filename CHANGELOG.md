@@ -118,6 +118,12 @@ The wheel builds against core v1.8.1 (was v1.3.0).
   constant right-hand side like `set_body_force`; the accelerated march used to refuse them. Writing them during a march resets the
   Anderson history. Still refused: a closure (`set_property_model`, `set_property_table`) that writes one of them every step. Marches without cell
   forces are bitwise unchanged.
+- **`march_to_steady` warns when `rtol` is smaller than its stop test guarantees.** The limit is
+  `roundoff / (1 - slow_rate**check_every)`, 6.7e-10 with the defaults. Below it the march could report `converged=True` without having
+  reached `rtol`. The `RuntimeWarning` names the smallest `rtol` guaranteed and the `roundoff` to pass instead. No result changes.
+- **`SteadyStokes` with many sealed pockets is faster on a GPU.** Above 32 pockets in a group, a device now solves the group with a team of
+  threads. A case with 2397 pockets in one group, on one GPU: 878 → 35 s on 1 rank, 1753 → 88 s on 2, 4409 → 202 s on 4. Host results are
+  bit for bit unchanged; on CUDA the fields of groups above 32 pockets change in round-off.
 - **Behaviour change — "sharp viscous interface": the viscous stress at a VoF interface is the
   sharp conservative operator by default.** `set_vof_viscous_interface("auto" | "sharp" |
   "averaged")`, default `"auto"`: on the staggered `Solver`, with VoF, a varying μ = LinearMix(C)
