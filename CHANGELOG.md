@@ -463,6 +463,18 @@ The wheel builds against core v1.8.1 (was v1.3.0).
 
 ### `peclet-coupling`
 
+#### Fixed
+
+- **`ResolvedCfdDem` raises when `flow` or `dem` is distributed over ranks.** It has no parallel form; each rank resolved its own grains
+  only. A simulation of its own on every rank is allowed.
+- **An `mpi4py` that cannot be imported, or that belongs to another MPI and reports one rank, raises** in a run on several ranks; both
+  drivers counted it as one rank and coupled every rank for itself.
+- **`step()` of both drivers raises when gravity acts in `dem` and its velocity iterations are 0**, dem's default: the velocity of grains
+  at rest then grows as g t, and the fluid sees grains that fall. Call `dem.set_solver_iterations(10, 8)` or similar. Needs a `peclet.dem`
+  with `solver_iterations`; with an older one nothing is checked.
+- **`examples/fluidized_bed.py` is a fluidized bed now**: 0.5 mm glass in air at 1.8 times the minimum fluidization velocity, in SI units. It
+  used to run at 1500 times that velocity.
+
 #### Changed
 
 - `CfdDem(advection=False)` now switches the gas advection off explicitly instead of relying on
