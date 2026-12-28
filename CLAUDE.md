@@ -111,6 +111,13 @@ submodule's `CLAUDE.md` carries its own.
   published benchmark comparison.
 - **USER DIRECTIVE — never `git add -A` / `git add .` / `git commit -a`.** Stage named paths only;
   on a shared checkout, verify the index before committing — concurrent agents share these trees.
+- **Run the code-health ratchet before every commit that changes source** (all nine packages; geom and coupling
+  have no `CLAUDE.md` of their own, so this line is theirs): `git fetch && .codehealth/ratchet.sh` inside the package,
+  one line, exit 0 = pass. On the files the change touches it fails on a new very large ("brain") function, a new
+  file smell, or a rise of the code-health debt in any zone. Repair it in the same change; never suppress, never
+  re-baseline, never edit `.codehealth/config.toml` to pass. An exception is an entry in `.codehealth/exceptions.toml`
+  in the same change, with its reason and who approved it. GitHub runs the same check on every push (job
+  `codehealth`). Details: each package's `.codehealth/README.md`.
 - **USER DIRECTIVE — push directly to main across the suite, no PR flow.** The umbrella is pushed
   **last**, so submodule pointers never dangle; `core` is tagged and published before any consumer.
 - **USER DIRECTIVE — quality is the prime objective** (it set the clean-break 1.0.0, shipped
