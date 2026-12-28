@@ -3207,6 +3207,22 @@ Do not reverse an entry here without recording a new decision that supersedes it
 - why: the failure was a local estimator defect on non-interface data, so the fix removes that data
     conservatively instead of changing the force assembly that was already balanced
 
+### VoF curvature: the fallback fit is bounded at 16 per cell on every path, the single field included
+- area: flow
+- source: USER DECISION 2026-12-27 (Desk vof-curvature-bound A); flow `1303531`; `src/vof/curvature_field.hpp` (`kCurvFallbackMax`)
+- decided: 2026-12-27
+- status: settled
+- decision: a tier-3 (PLIC paraboloid) curvature is stored with |kappa| <= 16/Delta_min. Tiers 1-2 (height functions)
+  are not bounded. The bound is off when `set_vof_interface_eps(0)` removes the wisp guard (the ablation of
+  `vof_surface_tension` P6). The block-path clip at 1/Delta_min of 2026-09-25 stays and dominates it there.
+- rejected: the 1/Delta clip on the single field (2026-09-25, still rejected: it changes under-resolved drops and
+  contact-line cells); no bound (the state before: a skirted bubble, Eo 100, Ar 100, blew up after break-up at D 24 and 32).
+- why: beside a sub-cell gas remnant the fit has too little area to define a paraboloid; |kappa| of 1.8e5 to 1.4e6 per
+  cell was measured, with a velocity spike or blow-up as the result. A looser bound does not have the problem of the
+  2026-09-25 clip: 16 lies above every tier-3 value the ctests produce with the guard on (12.3, an arbitrary fit at a
+  periodic wrap; 8.7, `vof_wetting_mpi`; 7.6, `vof_curvature`), so those results are bit-identical.
+- limit: 16 is a stability bound, not an accuracy statement. A bounded value beside a remnant is still wrong.
+
 ### Scoped constant-coefficient (Dodd–Ferrante) pressure driver: opt-in, solid-free boxes, accuracy-gated
 - area: flow
 - source: USER DECISION 2026-09-25 on `flow/doc/vof_step_performance_design.md` §10 option E2(a); Snellius same-node measurement (TBFsolver 45 ms/step vs peclet 187 ms/step on 24 cores, projection 67 %)

@@ -24,7 +24,7 @@ is authoritative.
 
 ## flow — Navier-Stokes, IBM, pressure/velocity solve
 
-296 in force, 45 superseded — full text in [`decisions/flow.md`](decisions/flow.md)
+296 in force, 46 superseded — full text in [`decisions/flow.md`](decisions/flow.md)
 
 ### In force
 
@@ -182,15 +182,14 @@ is authoritative.
 - **One-rank benchmarks run without init_mpi; init_mpi at size 1 stays on the distributed path**. **Rejected:** a silent single-rank switch inside init_mpi  <sub>flow</sub>
 - **Only upwind/dissipative advection schemes exist — no central/energy-conserving option**. **Rejected:** central/energy-conserving advection scheme (does not exist)  <sub>channel-dns-isotropic-grid.md:15</sub>
 - **Open boundaries: the colour rules of rung V-BC (inflow flux colour, inletOutlet backflow, outflow 1/rho_f)**. **Rejected:** (1) a geometric PLIC flux from a prescribed ghost band (no usable MYC normal); (2) zero-gradient on  <sub>`set_vof_inflow`,</sub>
-- **Owner-boundary attribution fix: remove shared-cell pressure from both sides of cross-owner faces**. **Rejected:** leaving the shared-cell pressure flux attributed through owner mid-surfaces  <sub>sdf-scene-campaign.md:82</sub>
 - **P1 passed: double-diagonal fallback retired as measurably worse, not merely unnecessary**. **Rejected:** the double-diagonal fallback (converges to the float-face operator, not the true one)  <sub>defect-correction-campaign.md:33-38</sub>
 - **PCG selector fixed; Chebyshev stays varRho/porous default (S0/S1 outcome)**. **Rejected:** PCG as the varRho/porous default driver  <sub>vof-campaign.md:172-201</sub>
-- **Per-body reaction force: the pressure is handed over at every change of owner, wall points included**. **Rejected:** skipping faces with a wall point (the force of touching bodies depends on the pressure constant); one reference pressure per contact  <sub>flow</sub>
 - **PV curvature fallback: one team per target cell, canonical-order accumulation (core pvFitTerm / pvFitAccum)**. **Rejected:** a warp reduction of the normal equations (changes the summation order); one team per  <sub>core</sub>
 - **Pairing lesson: stability needs (G,D) structural match, accuracy needs closure-value consistency — only the ghost architecture has both**. **Rejected:** Design B (star) — "SPD-but-scheme-unstable"; B+ gates ("dead")  <sub>collocated-attractor-campaign.md:35</sub>
 - **Part II phase-change architecture: Robin IHTR, PLIC plane-shift regression, transported-φ CLSVOF stays dead**. **Rejected:** hard T_sat interface condition; volume-source-in-C interface regression; transported-φ CLSVOF  <sub>vof-campaign.md:115-125</sub>
 - **Part III bubbly-flow container reuses V0–V4 kernels; Dodd–Ferrante FFT not needed**. **Rejected:** Dodd–Ferrante constant-coefficient FFT pressure solve  <sub>vof-campaign.md:107-114</sub>
 - **Partition guard: an AUTO candidate must cut the same axes as legacy unless legacy max/mean >= 5/4 (WO-D)**. **Rejected:** an imbalance threshold alone (np 3 and np 12 share legacy max/mean 1.125 but gain 6.3 % vs lose 8.3 %); a depth/telescope rule (hierarchies identical)  <sub>flow</sub>
+- **Per-body reaction force: the pressure is handed over at every change of owner, wall points included**. **Rejected:** skipping faces with a wall point (the region of a body stays open next to a neighbour closer than two cells, and the  <sub>flow</sub>
 - **Per-kernel space.fence() removed — default-exec-space kernels are stream-ordered**. **Rejected:** per-kernel fence() calls  <sub>cuda-kokkos-migration.md:534-539</sub>
 - **Phase B/C explicitly must not touch GP_THETA_MIN, the sliver branch, or the preconditioner scaling**. **Rejected:** touching GP_THETA_MIN, the sliver branch, or the preconditioner scaling in phases B/C  <sub>ghost-hardening-plan.md:60-64</sub>
 - **Phase change: quadratic one-sided gradient fit, ON by default**. **Rejected:** the linear fit (its O(T'' h) curvature bias is the leading error once the plane-anchored  <sub>`set_phase_change_quadratic_fit`</sub>
@@ -301,6 +300,7 @@ is authoritative.
 - **Velocity masking must be OFF with the cut-cell pressure operator**. **Rejected:** masking velocity with the cut-cell operator active  <sub>suite-distributed-status.md:94-95</sub>
 - **Velocity-diffusion MG rediscretization diverges; velocity RB-GS is the exact default**. **Rejected:** rediscretized velocity-diffusion multigrid coarse operator  <sub>suite-distributed-status.md:291-296</sub>
 - **Viscous term left plain (not epsilon-weighted) — a deliberate, documented scope choice**. **Rejected:** epsilon-weighting the viscous term  <sub>porous-eps-conservative-momentum.md:31</sub>
+- **VoF curvature: the fallback fit is bounded at 16 per cell on every path, the single field included**. **Rejected:** the 1/Delta clip on the single field (2026-09-25, still rejected: it changes under-resolved drops and  <sub>USER</sub>
 - **VoF execution model: no new submodule, kernels live in flow/src/vof/**. **Rejected:** a new submodule for VoF  <sub>vof-campaign.md:491-496</sub>
 - **Volumetric forces at the velocity location; surface forces as control-volume face integrals**. **Rejected:** interpolating every force the same way (a surface force is a face integral, not a cell  <sub>flow</sub>
 - **WO-H fix: CutcellMG::applyNeumannGhost; PCG selector now throws (MG-PCG is the terminal fallback)**.  <sub>vof-campaign.md:236-251</sub>
@@ -349,6 +349,7 @@ is authoritative.
 - Interstitial vs superficial drag normalization: our K is interstitial (Zick-Homsy); literature (vdH/Tenneti/van Wachem) reports superficial F_D=(1-phi)K, not "friction".  <sub>ibm-accuracy-sphere-validation.md:45-50</sub>
 - Old "inter-node reduction tax" diagnosis for the channel 8-GPU scaling drop is superseded.  <sub>channel-scaling-rebenchmark.md:59-61,</sub>
 - Old grid-convergence table retired; Galerkin=True / set_pressure_pcg not for production.  <sub>suite-distributed-status.md:311-316</sub>
+- Owner-boundary attribution fix: remove shared-cell pressure from both sides of cross-owner faces.  <sub>sdf-scene-campaign.md:82</sub>
 - Plain incompressible continuity with ε only in drag is the WRONG constraint for a porous bed; volume-averaged (Model-A) continuity is required.  <sub>multiphysics-framework-plan.md:379</sub>
 - Ring convergence failure was a solver-tolerance artifact, not a cut-cell/geometry limitation.  <sub>ibm-accuracy-sphere-validation.md:14-30</sub>
 - Ring-bed k convergence slowness is intrinsic dense-packing near-contact Stokes stiffness, not a thin-wall/cut-cell IBM defect.  <sub>ringbed-cfd-surrogate.md:33</sub>
