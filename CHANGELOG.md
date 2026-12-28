@@ -79,6 +79,10 @@ The wheel builds against core v1.8.1 (was v1.3.0).
 
 #### Added
 
+- Read-only properties `dt`, `rho`, `mu` on `Solver` / `SolverColocated`, in the caller's units.
+- A momentum solve that stops above its tolerance because the residual no longer falls raises one
+  `RuntimeWarning` per solver, with that solve's own residual, on every rank at the same point (the default
+  filters print it on rank 0 only); `diagnostics.num_momentum_stalled_solves` counts them. No result changes.
 - **`peclet.flow.SteadyStokes(solver)`: a direct solve of the steady Stokes equations, on the whole periodic box or on a region of it.**
   `set_region(mask)` takes a cell mask; `solve(u, v, w, p, rtol=1e-10, max_iter=400, restart=40)` solves the region's velocities and
   pressures with everything else held at the input, and returns `(u, v, w, p, result)` in physical units. The equations are the ones
@@ -109,6 +113,15 @@ The wheel builds against core v1.8.1 (was v1.3.0).
 
 #### Changed
 
+- **There is no default time step.** `step()`, `advance_scalars()`, `march_to_steady()`,
+  `SteadyStokes.set_region()` and `diagnostics.steady_residual()` raise `RuntimeError` until `set_dt` was called
+  (`step_adaptive` sets one). They used to run with dt = 50. A script that relied on it needs `set_dt(50)`.
+- **`vof_max_courant()` and `diagnostics.reaction_budget_terms()` raise without a time step.** `vof_step_limits()`
+  still answers without one, so a driver can take its first dt from it: `cfl_dt`, `capillary_dt`, `binding` and
+  `capillary_binds` do not depend on dt, and `courant` is `None` until `set_dt` was called (it was the number of
+  dt = 50). `step_adaptive()` works as the first call. (ctest `time_step_required`.)
+- **`set_velocity` / `set_state` raise under an `extent` before the first `set_dt`**: the field was converted
+  with a time unit of 1 and read back 1/dt times too large afterwards.
 - **Less memory: the momentum cut-cell data is stored for the cut cells only.** The overlay of each velocity component had one row of
   280 bytes per cell, cut or not. It now reserves the number of cut cells found plus 10 %, and grows when a moving or new solid needs more.
   Peak GPU memory of a sphere bed: 6446 → 3542 MiB at 160³, 10754 → 5714 MiB at 192³ (−45 %, −47 %). No result changes: u, v, w, p are
@@ -235,6 +248,23 @@ The wheel builds against core v1.8.1 (was v1.3.0).
 
 #### Fixed
 
+- **Fix (implicit drag in cut cells; results change with drag AND an immersed solid):** the drag coefficient of
+  `enable_drag()` was added to the momentum row of a cut cell without the row's cut-cell scale D, so it acted as
+  beta/D (five times too strong at 0.17 cell from a flat wall). Results with drag AND cut cells change; without
+  a cut cell or without drag they are bit-identical. In porous mode one step now removes a pressure disturbance
+  at an immersed wall (6 to 42 % of it was left). Between FIXED walls on a coarse grid the error of dp/dx becomes
+  slightly larger (porous slit, beta W^2/mu = 200, 12 cells: 1.5 % against 0.4 %), because the old fault cancelled
+  part of the wall closure's error. (`doc/porous_drag_scheme.md` §2, ctests `drag_cut_cells`, `drag_pressure_loop`.)
+- **Fix (outflow backflow stabilization in cut cells):** the term acted as beta/D there. Affected: a
+  solid that reaches an outflow face and reversed flow in its cut cells; the term is on by default (0.2). Every
+  other run is bit-identical. (ctest `backflow_cut_cells`.)
+- **Fix (velocity multigrid with a drag):** its coarse operators held no drag; selected explicitly in a
+  periodic box (`diagnostics.set_velocity_solver('multigrid')`) at a large time step it diverged. The default
+  solver never uses it with a drag. (ctest `drag_velocity_solver`.)
+- **Fix (first step of a VoF run with an extent and an inflow face):** `step_adaptive()` as the first call, or with VoF
+  blocks `vof_step_limits()` before the first `set_dt`, left inflow values in the wrong unit in the velocity the first
+  step starts from (largest difference 5.3e-5 at an inflow speed of 0.3 in a small test). Runs with a `set_dt` first and
+  runs in cell units are bit-identical. (ctest `time_step_required`.)
 - **The force on single bodies that touch or nearly touch** (`hydro_force_torque_reaction`; **results change** for bodies closer than two
   cells to another, or to a wall that is a body of the scene). It contained a part that depended on the constant in the pressure: 7 % of the
   mean drag (rms) in a random packed bed at 20 cells per diameter, 3.5 % at 40; a sphere on the floor of a tank read 12 to 50 % of its

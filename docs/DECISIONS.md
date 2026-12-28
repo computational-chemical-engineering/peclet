@@ -24,7 +24,7 @@ is authoritative.
 
 ## flow — Navier-Stokes, IBM, pressure/velocity solve
 
-296 in force, 46 superseded — full text in [`decisions/flow.md`](decisions/flow.md)
+301 in force, 46 superseded — full text in [`decisions/flow.md`](decisions/flow.md)
 
 ### In force
 
@@ -36,6 +36,7 @@ is authoritative.
 - **A pressure-solver change is judged on the divergence contract, not on a per-step divergence ratio**. **Rejected:** the per-step max-norm ratio <= 2 (measures where the last iteration landed, not the projection); a  <sub>flow</sub>
 - **A scalar geometry sample within 1e-9 h of the wall is solid**. **Rejected:** the snap to the fluid side (a one-cell plate would hold gas on both sides in one unknown and leak by diffusion); coupling the  <sub>flow</sub>
 - **A scalar's advective inflow state is the prescribed value, and cOld's ghosts are filled first**. **Rejected:** upwinding the Dirichlet reflection 2v - c_inner (right for diffusion, wrong as an upwind state); changing c's own ghost (breaks the diffusion row); th  <sub>flow</sub>
+- **A stalled momentum solve is reported, the stop rule stays**. **Rejected:** round-off measured against max(|b|, |A x|); a warning on rank 0 only (a filter "error" hangs the other ranks)  <sub>flow</sub>
 - **API/ordering: x-fastest is fixed; PyVista/VTK [x,y,z] + F-contiguous convention**. **Rejected:** order='F' as the user-facing default and [z,y,x] indexing  <sub>suite-distributed-status.md:177-184</sub>
 - **Agglomerated redundant coarse solve deferred pending multi-rank hardware**. **Rejected:** shipping the agglomerated coarse solve untested at np<=4  <sub>suite-distributed-status.md:296-299</sub>
 - **Agglomerated/"auto" bottom solve default is gated to the singular (mean-removed) path only, not enabled universally**. **Rejected:** enabling "auto" bottom solve on Dirichlet-anchored/outflow operators  <sub>agglomerated-bottom-ibm-fix.md:45</sub>
@@ -110,6 +111,7 @@ is authoritative.
 - **Exact-crossing openness overrides must be masked to 0 at solid velocity points**. **Rejected:** unmasked exact apertures at solid-velocity-point faces  <sub>flow-ghost-projection.md:61</sub>
 - **F4 (a persistent host team for the coarse tail) is deferred, with the §10 re-evaluation rule**. **Rejected:** F4 in this package  <sub>`doc/vof_projection_cost_design.md`</sub>
 - **FFT pressure solver (Dodd–Ferrante option E2(b)) DROPPED — no FFT driver in flow**. **Rejected:** an FFT Poisson solver (new dependency) behind the constant-coefficient driver  <sub>USER</sub>
+- **flow has no default time step**. **Rejected:** keeping dt = 50 with a warning; rescaling a stored field when the time scale is pinned  <sub>flow</sub>
 - **FV viscous operator confirmed 2nd-order-consistent — "face-flux placement" hypothesis refuted; barrier is the pressure coupling**. **Rejected:** the "face-flux placement" hypothesis; the wall-pressure-term-on-momentum-force fix (both signs)  <sub>sdflow-collocated-solver.md:152-166</sub>
 - **Face-primary uf reconstruction (mode 8) attempted and reverted — incompatible with flow's divided time convention**. **Rejected:** mode 8 (face-primary uf via Basilisk's acceleration-event reconstruction) under flow's current divided momentum-operator convention  <sub>embed-port-progress.md:33</sub>
 - **Final default: momentum residual tolerance follows the pressure solver's rtol, not a fixed constant**. **Rejected:** a fixed residual-stop constant (1e-5), decided earlier the same day  <sub>momentum-solve-residual-stop.md:53</sub>
@@ -244,6 +246,9 @@ is authoritative.
 - **Steady scalar advection is preconditioned by a V-cycle on the ADVECTIVE surrogate (Amendment A2)**. **Rejected:** the symmetric lumped surrogate for steady advection (preconditioned spread β ≈ Pe_h N/2π; 3-D 13 → 40 → 89 iterations at Pe_h 0 / 0.1 / 0.3 and no con  <sub>flow</sub>
 - **Steady state after acceleration: velocity-residual handover, a 12-block certification budget with an early slow exit, and a stagnation fallback (rev 1 + review R1)**. **Rejected:** requiring plain-march reachability as well (Q18: a plain verification tail costs plain steps exactly where acceleration matters — the dense bed at dt   <sub>flow</sub>
 - **Strict staggered bit-identical guard must be held through every change; AMR must work for both velocity placements or be explicitly scoped**.  <sub>sdflow-octree-amr-next.md:19-20</sub>
+- **The implicit drag carries the cut-cell row scale**. **Rejected:** adding beta to the unscaled row (acts as beta/D); a cut-cell factor in `w_f`  <sub>flow</sub>
+- **The outflow backflow term carries the cut-cell row scale**. **Rejected:** the unscaled term (beta/D)  <sub>flow</sub>
+- **The velocity multigrid's coarse operators carry the drag**. **Rejected:** falling back to Gauss-Seidel under a drag in a periodic box  <sub>flow</sub>
 - **TRAP: -DPECLET_FLOW_MREAL_DOUBLE=ON on the cmake command line silently builds float**. **Rejected:** passing -DPECLET_FLOW_MREAL_DOUBLE=ON as a normal cmake cache variable  <sub>defect-correction-campaign.md:45-46</sub>
 - **Telescoping is default on for the pressure MG since 2026-09-02; the velocity solve does not need it**. **Rejected:** telescoping the velocity solve  <sub>momentum-solve-residual-stop.md:18</sub>
 - **Ten-Cate periodic-image bug: periodic images are a union, not independent slabs**. **Rejected:** the earlier CSG-slab-per-image geometry construction (implicitly non-union)  <sub>sdf-scene-campaign.md:131</sub>

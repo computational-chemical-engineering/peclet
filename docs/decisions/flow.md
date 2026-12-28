@@ -5315,3 +5315,63 @@ Do not reverse an entry here without recording a new decision that supersedes it
 - limits: walls at least three cells thick. A momentum point equally far from two bodies counts for one of them (lowest index): in a
   packing aligned with the grid equal drags read 0.89 to 1.11 of their mean at 16 cells per diameter; a shift by 1e-4 of a cell
   avoids it. core's owner rule stays; a cure is to share such points between the bodies inside flow.
+
+### The implicit drag carries the cut-cell row scale
+- area: flow (porous / drag, cut-cell IBM)
+- source: flow `6ba6d3c`; `doc/porous_drag_scheme.md` §2
+- decided: 2026-12-29 (USER, Desk card flow-silent-land, option A)
+- status: settled
+- decision: the drag coefficient added to a cut cell's momentum diagonal is multiplied by `rscale` (D), like
+  every other term of the row and the whole right-hand side. The projection's `w_f = idt/(idt + beta_f)` then
+  holds in cut cells without a factor of its own.
+- rejected: adding beta to the unscaled row (the state until 2026-12: beta/D); a cut-cell factor in `w_f`
+  (it would only compensate the fault in the pressure loop, not in the drag).
+- known: between fixed walls on a coarse grid the flow-rate error is larger than with beta/D, whose second-order
+  error cancelled part of the wall closure's; not a reason to go back.
+- guard: ctests `drag_cut_cells` (weight), `drag_pressure_loop` (porous pressure loop, np 1 and 2)
+
+### The velocity multigrid's coarse operators carry the drag
+- area: flow (velocity multigrid)
+- source: flow `e36fa6a`
+- decided: 2026-12-29 (USER, Desk card flow-silent-land, option A)
+- status: settled
+- decision: coarse diagonal += the plain mean of beta over the children, restricted like the residual.
+- rejected: replacing 'multigrid' by 'gauss_seidel' under a drag in a periodic box too, as domain BCs do: at a
+  large time step and weak drag the sweeps reach their cap at a residual of 6e-3 where the multigrid converges.
+- guard: ctest `drag_velocity_solver`
+
+### flow has no default time step
+- area: flow (API)
+- source: flow `9f6fc6b`
+- decided: 2026-12-29 (USER, Desk card flow-silent-land, option A)
+- status: settled
+- decision: every entry point that advances or solves with dt raises until `set_dt` (or `step_adaptive`); `dt`
+  reads None until then. `set_velocity` / `set_state` under an extent raise before the first `set_dt`.
+- rejected: keeping dt = 50 with a warning; rescaling a stored field when the time scale is pinned (stored state
+  is never rescaled, see UnitScales).
+- `vof_max_courant` raises too. `vof_step_limits` answers without a time step, because it is what a driver asks for
+  its first one: `courant` reads None, the other keys do not depend on dt and are computed from the velocity itself,
+  not with a stand-in dt.
+- guard: ctest `time_step_required`
+
+### A stalled momentum solve is reported, the stop rule stays
+- area: flow (momentum solvers)
+- source: flow `b83cb41`
+- decided: 2026-12-29 (USER, Desk card flow-silent-land, option A)
+- status: settled
+- decision: the stagnation guard is unchanged; an exit above the tolerance and above the round-off of the
+  residual's own terms (2400 u max(|b| + sum |a||x|), u = 2^-53) is counted and warned about once per solver.
+- rejected: measuring round-off against max(|b|, |A x|) (hydrostatic balance would warn); counting solves that
+  used up their sweeps (visible in `last_momentum_residual()`, common on red-black sweeps at large dt).
+- every rank raises the warning at the same point; ranks other than 0 use a subclass of RuntimeWarning that the
+  last filter ignores. Rejected: raising on rank 0 only (a filter "error" then hangs the other ranks).
+- guard: ctests `momentum_stall_warning`, `momentum_stall_warning_np2`
+
+### The outflow backflow term carries the cut-cell row scale
+- area: flow (domain BC, cut-cell IBM)
+- source: flow `4b0cef7`
+- decided: 2026-12-29 (USER, Desk card flow-silent-land, option A)
+- status: settled
+- decision: beta rho |min(u.n, 0)| on the diagonal of a cut cell is multiplied by `rscale`, like the drag.
+- rejected: the unscaled term (beta/D).
+- guard: ctest `backflow_cut_cells` (equal to an implicit drag with the same coefficient)
