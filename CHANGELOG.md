@@ -110,6 +110,17 @@ The wheel builds against core v1.8.1 (was v1.3.0).
   one-time notice names Chebyshev when PCG/FCG is forced on the trilinear V-cycle at
   ρmax/ρmin ≥ 1e3. New: `diagnostics.num_pressure_unconverged_solves`,
   `diagnostics.last_pressure_true_residual()`. Results are bitwise unchanged.
+- **`diagnostics.set_velocity_mg_coarse("cut_cell")` (experimental, off by default): a velocity multigrid whose coarse levels see
+  the solid by its signed distance**, with the last few V-cycles combined. For large time steps (nu dt/h^2 above 16; below that the
+  existing solver runs). On a GPU at 256^3 a whole step in beds of spheres took 0.35 to 0.83 of the time (nu dt/h^2 = 100 and 1e4); for a single
+  sphere at 1e4, where the existing solve stalls, it converges in 13 cycles. The solution is the same within the tolerance; with the option off nothing
+  changes. It needs about 0.5 GiB more GPU memory at 256^3 (one rank).
+  *Scope:* staggered `Solver`, constant properties, any number of ranks, stretched cells, domain boundary conditions around a solid.
+  Refused by `step()` with a ValueError: implicit advection (always on with a solid and domain boundaries unless
+  `set_advection(False)`), implicit drag, porous continuity, an outflow on the low side of an axis, domain boundaries without a solid,
+  wall slip, the Chebyshev smoother.
+  *Limits:* slow, or stalled with a warning, on strongly stretched cells and when one axis of the box is odd or thin; a solve that ends on the
+  cap of its cycles gives no message (`last_momentum_residual()` shows it). Design: `doc/velocity_mg_sw_design.md`.
 
 #### Changed
 
@@ -248,6 +259,11 @@ The wheel builds against core v1.8.1 (was v1.3.0).
 - A faster sharp viscous stress with identical results (flow dd65c0f): interface properties are evaluated only on rows that hold interface
   cells. One GPU, interface in 4.85 % of the cells: stress kernels 5.08 -> 0.93 ms per step, whole step 11-17 % shorter with the interface
   normal along x, 0.5 % along z; about 25 bytes more memory per cell.
+- **A step limit for 3-D VoF: the Courant numbers of the axes together may be at most 1/2 near the interface** (flow 7eddbcf). The old limit alone
+  (1/4 per axis) let a 3-D step make volume fractions outside 0 to 1. A step above the new limit raises, as with the old one; there is no
+  switch. **3-D runs with a fixed time step near 1/4 on all axes at once are now refused**; `step_adaptive()` at the defaults gives the
+  same steps. `vof_step_limits()` also returns `courant_sum` and `cfl_sum_dt`. Not proved, but limited in the same way: cut cells,
+  phase change, the shifted momentum volumes, and pure cells away from the interface in 3-D.
 
 #### Fixed
 

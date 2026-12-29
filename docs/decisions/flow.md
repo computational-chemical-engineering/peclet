@@ -2486,12 +2486,32 @@ Do not reverse an entry here without recording a new decision that supersedes it
 - area: flow
 - source: vof-campaign.md:128-130
 - decided: 2026-08-30
-- status: settled
+- status: settled (the default 0.25); the statement that it is the proven 3-D bound is corrected by the next entry (2026-12-27)
 - quote: |
     Architect corrections on top: WY CFL default → Weymouth's PROVEN 3D bound 0.25 (the famous
       "CFL<0.5" is his 2D value, thesis eq. A.33), inclusive comparison (flow af8d6f1).
 - rejected: CFL<0.5 (Weymouth's 2D value, mistakenly applied to 3D)
 - why: "the famous 'CFL<0.5' is his 2D value, thesis eq. A.33"
+
+### VoF colour advection: the axis sum of the interface Courant numbers is limited to 1/2
+- area: flow
+- source: USER DECISION 2026-12-27 (Desk vof-cfl3d A); flow `7eddbcf`; `src/vof/advect_wy.hpp` (`kWyCourantSumMax`); the proof and its independent check:
+  bubble_column_perf/organize/evidence/cfl3d/VERDICT_SUM.md
+- decided: 2026-12-27
+- status: settled
+- decision: S(cell) = sum over the axes of max(|a_lo|, |a_hi|), a the Courant number of a face. A step with S > 1/2 in a cell of the interface band is refused, as the face cap
+  refuses one. The limit is a constant, with no setter: raising `set_vof_cfl_limit` lifts only the face cap (default 0.25, unchanged). `vof_step_limits()` reports 'courant_sum'
+  and 'cfl_sum_dt'; `step_adaptive` takes min(its former dt, 0.95 cfl_sum_dt), which changes nothing at the defaults (S <= 0.3).
+- rejected: the face cap 0.25 alone (S up to 0.75 in 3-D; C = 1.25 / -0.25 after a sweep and -0.124 after a step were constructed); a limit max(1/2, 2 cflLimit) that follows the
+  face cap (at 0.5 it admits S = 1 and C = 1.5 / -0.5, in 2-D as well); a face cap of 1/6 in 3-D (sufficient, but it refuses steps along one axis that are safe); a limit
+  S <= 1 outside the band (not on the card).
+- why: S <= 1/2 keeps 0 <= C <= 1 after every sweep, in 2-D and 3-D, for a divergence-free velocity and uncut cells. Each cell gains at most the total inflow of the step, which is at
+  most S, and the frozen flag gives it room for 1/2.
+- corrects: the statement of the entry "WY advection CFL default corrected to Weymouth's proven 3D bound 0.25" (2026-08-30) that 0.25 per face is the proven 3-D bound and 0.5 the
+  2-D value. The bounds per face are 1/4 in 2-D and 1/6 in 3-D. What stays of that entry: the default 0.25 of the face cap and the inclusive comparison. We did not read the thesis
+  for this, so the entry says nothing about what eq. A.33 states.
+- limit: not proved are (i) in 3-D, a pure cell outside the band with S > 1 (constructed with free fluxes; no case with PLIC fluxes known; in 2-D the band is enough);
+  (ii) cut cells, the shifted momentum volumes and phase change, where the same limit is applied. A residual divergence eps adds at most |eps|/2 per step.
 
 ### Wall-band "1/h amplitude growth" was a unit artifact, not a real localization signal
 - area: flow
@@ -5105,7 +5125,7 @@ Do not reverse an entry here without recording a new decision that supersedes it
   L∞ 0.73–0.96); per-link harmonic / GFM series (Liu–Fedkiw–Kang: first order on stretching);
   non-conservative own-side ghost fluid (Poiseuille order 0.74); tensorial laminate viscosity; a GFM
   pressure jump in the projection; a single edge owner by argmin with a fixed tie order (round-off
-  picks the owner at exact and near ties: mirror defect 3e-5–8e-5, not shrinking with h); a hard
+  picks the owner at exact and near ties: mirror defect 3e-5–8e-5, its dependence on h not known); a hard
   tolerance owner set without the ramp (set membership flips at gap = τ, where gaps are measured); the midsection term with a face-fraction cell β (ρ(G) 19.7); the
   4-cell edge β with the new target (ρ(G) 1.007); 'averaged' as the default (USER 2026-11-04)
 - why: the averaged face viscosity is first order at any oblique interface; sharp is second order
@@ -5375,3 +5395,22 @@ Do not reverse an entry here without recording a new decision that supersedes it
 - decision: beta rho |min(u.n, 0)| on the diagonal of a cut cell is multiplied by `rscale`, like the drag.
 - rejected: the unscaled term (beta/D).
 - guard: ctest `backflow_cut_cells` (equal to an implicit drag with the same coefficient)
+
+### Cut-cell coarse rows and recombined cycles in the velocity multigrid, as an option that is off by default
+- area: flow
+- source: flow `37a2b36`, `doc/velocity_mg_sw_design.md` (sections 3 to 5, 7); peclet-papers `work/M3/vmg_sw/WO4_REPORT.md`
+- decided: 2026-12-28 (the full form, Desk card `m3-multigrid-version`); landing: Desk card `m3-multigrid-landing`, 2026-12-29
+- status: settled for the option; the default stays the staircase with three levels
+- decision: `set_velocity_mg_coarse("cut_cell")` puts the Shortley-Weller stencil on the coarse levels and recombines the V-cycles (window 4, one restart). For beta = nu dt/h^2 <= 16 the released path runs bit for bit.
+- rejected: the staircase with recombination as the only form (about 145 lines less code, but in the comparison of WO-4 the full form takes 13 % less time per step; section "Outcome" there); cut-cell rows without recombination (diverge in 30 of 104 other cases of the model); a rule that drops levels (does harm in dilute geometries); minimising the residual instead of the correction (stalls from rest with fewer than five stored directions, in the model); a sliding window without restart (9 of 117 runs with bad coarse operators fail)
+- why: the release needs many cycles, or does not converge, at large beta. The two earlier rejections stand: level 0 keeps its row scaling (never un-scale by 1/D) and its fluid mask
+- guard: ctests `velocitymg_cutcell`, `cycle_recombination`, `velocitymg_mpi`; `tests/python/test_velocity_mg_coarse.py`
+- not claimed: the recombination is a published method (Brandt and Mikulinsky 1995; Trottenberg et al. 2001, Section 7.8). For many solids it has no support in the literature, only our own cycle counts
+
+### Implicit advection stays refused with the cut-cell coarse velocity rows
+- area: flow
+- source: peclet-papers `work/M3/vmg_sw/WO5_REPORT.md`; code of the trial on branch `vmg-sw-wip`, `420de17`
+- decided: 2026-12-29 (session; named on the landing card)
+- status: open for a later attempt
+- rejected: making the coarse rows dominant (diagonal = rho/dt + sum of the off-diagonals): 10 of 24 cases miss instead of 5
+- why: sphere 0.216 misses the limit of 20 cycles in 5 of 12 cases; the cause is not known. With a solid and domain boundaries advection is always implicit, so such flows with advection keep the existing solver

@@ -24,7 +24,7 @@ is authoritative.
 
 ## flow — Navier-Stokes, IBM, pressure/velocity solve
 
-301 in force, 46 superseded — full text in [`decisions/flow.md`](decisions/flow.md)
+304 in force, 46 superseded — full text in [`decisions/flow.md`](decisions/flow.md)
 
 ### In force
 
@@ -36,7 +36,7 @@ is authoritative.
 - **A pressure-solver change is judged on the divergence contract, not on a per-step divergence ratio**. **Rejected:** the per-step max-norm ratio <= 2 (measures where the last iteration landed, not the projection); a  <sub>flow</sub>
 - **A scalar geometry sample within 1e-9 h of the wall is solid**. **Rejected:** the snap to the fluid side (a one-cell plate would hold gas on both sides in one unknown and leak by diffusion); coupling the  <sub>flow</sub>
 - **A scalar's advective inflow state is the prescribed value, and cOld's ghosts are filled first**. **Rejected:** upwinding the Dirichlet reflection 2v - c_inner (right for diffusion, wrong as an upwind state); changing c's own ghost (breaks the diffusion row); th  <sub>flow</sub>
-- **A stalled momentum solve is reported, the stop rule stays**. **Rejected:** round-off measured against max(|b|, |A x|); a warning on rank 0 only (a filter "error" hangs the other ranks)  <sub>flow</sub>
+- **A stalled momentum solve is reported, the stop rule stays**. **Rejected:** measuring round-off against max(|b|, |A x|) (hydrostatic balance would warn); counting solves that  <sub>flow</sub>
 - **API/ordering: x-fastest is fixed; PyVista/VTK [x,y,z] + F-contiguous convention**. **Rejected:** order='F' as the user-facing default and [z,y,x] indexing  <sub>suite-distributed-status.md:177-184</sub>
 - **Agglomerated redundant coarse solve deferred pending multi-rank hardware**. **Rejected:** shipping the agglomerated coarse solve untested at np<=4  <sub>suite-distributed-status.md:296-299</sub>
 - **Agglomerated/"auto" bottom solve default is gated to the singular (mean-removed) path only, not enabled universally**. **Rejected:** enabling "auto" bottom solve on Dirichlet-anchored/outflow operators  <sub>agglomerated-bottom-ibm-fix.md:45</sub>
@@ -83,6 +83,7 @@ is authoritative.
 - **Coupling partial/cut+solid cells to the coarse grid fails regardless of coarsening depth — capping depth cannot fix it**. **Rejected:** capping coarsening depth as a fix for partial-cell coupling divergence  <sub>velocity-mg-design.md:118-135</sub>
 - **Crank-Nicolson ported then reverted; backward-Euler is the right default**. **Rejected:** Crank-Nicolson (θ=0.5) time integration with the plain explicit Laplacian  <sub>suite-distributed-status.md:320-324</sub>
 - **Cut-cell C convention: liquid fraction of fluid volume, openness-weighted**.  <sub>vof-campaign.md:98-100</sub>
+- **Cut-cell coarse rows and recombined cycles in the velocity multigrid, as an option that is off by default**. **Rejected:** the staircase with recombination as the only form (about 145 lines less code, but in the comparison of WO-4 the full form takes 13 % less time per ste  <sub>flow</sub>
 - **Cut-cell scalar transport ships opt-in as `add_scalar(..., cutcell=True)`; its three pre-release names follow the canon**. **Rejected:** another opt-in spelling (e.g. `discretization='cutcell'`; `cutcell=` already matches `set_solid(..., cutcell_pressure=)`); cut-cell as the default in   <sub>flow</sub>
 - **Cut-cell scalar transport stores κ (the fluid fraction) in storage and sources**. **Rejected:** unit storage, i.e. the legacy scalar's (first order; the Neumann eigenvalue 11 % off at 32 cells per diameter; 2–12 % mass loss under advection)  <sub>flow</sub>
 - **Cut-cell scalars refuse the ghost projection (collocated 'ghost', staggered set_ghost_projection) and, for now, collocated open faces**. **Rejected:** advecting with the ghost projection's face field under its binary openness `oxb_` (divergence 4.3e-2 of max|F|) or the geometric `ox_` (2.0e-2): a con  <sub>rulings</sub>
@@ -111,7 +112,6 @@ is authoritative.
 - **Exact-crossing openness overrides must be masked to 0 at solid velocity points**. **Rejected:** unmasked exact apertures at solid-velocity-point faces  <sub>flow-ghost-projection.md:61</sub>
 - **F4 (a persistent host team for the coarse tail) is deferred, with the §10 re-evaluation rule**. **Rejected:** F4 in this package  <sub>`doc/vof_projection_cost_design.md`</sub>
 - **FFT pressure solver (Dodd–Ferrante option E2(b)) DROPPED — no FFT driver in flow**. **Rejected:** an FFT Poisson solver (new dependency) behind the constant-coefficient driver  <sub>USER</sub>
-- **flow has no default time step**. **Rejected:** keeping dt = 50 with a warning; rescaling a stored field when the time scale is pinned  <sub>flow</sub>
 - **FV viscous operator confirmed 2nd-order-consistent — "face-flux placement" hypothesis refuted; barrier is the pressure coupling**. **Rejected:** the "face-flux placement" hypothesis; the wall-pressure-term-on-momentum-force fix (both signs)  <sub>sdflow-collocated-solver.md:152-166</sub>
 - **Face-primary uf reconstruction (mode 8) attempted and reverted — incompatible with flow's divided time convention**. **Rejected:** mode 8 (face-primary uf via Basilisk's acceleration-event reconstruction) under flow's current divided momentum-operator convention  <sub>embed-port-progress.md:33</sub>
 - **Final default: momentum residual tolerance follows the pressure solver's rtol, not a fixed constant**. **Rejected:** a fixed residual-stop constant (1e-5), decided earlier the same day  <sub>momentum-solve-residual-stop.md:53</sub>
@@ -149,6 +149,7 @@ is authoritative.
 - **IBM velocity-MG must NEVER un-scale the residual by 1/D_rescale**. **Rejected:** un-scaling the restricted residual by 1/D_rescale to fix the +2-4% Z&H drag bias  <sub>velocity-mg-design.md:24-35</sub>
 - **If a pressure method clearly wins at scale, make it the default**.  <sub>parallel-scaling-study.md:11-17</sub>
 - **Immersed scalar walls use probe-flux: one probe on the facet normal, the BC eliminated per facet**. **Rejected:** flow's per-cell Dirichlet mask (order 0.7–1); the Gibou linear ghost alone; Papac/Gibou symmetric Robin (order 1.4–1.7, its Dirichlet limit a mask); t  <sub>flow</sub>
+- **Implicit advection stays refused with the cut-cell coarse velocity rows**. **Rejected:** making the coarse rows dominant (diagonal = rho/dt + sum of the off-diagonals): 10 of 24 cases miss instead of 5  <sub>peclet-papers</sub>
 - **Incremental (rotational) pressure now default ON in C++ DistributedNS, matching the Python binding**. **Rejected:** classical (non-rotational) pressure as the C++ default  <sub>sdflow-dt-divided-convention.md:40-44</sub>
 - **Incremental-rotational pressure default ON in sdflow, OFF in DistributedNS**.  <sub>suite-distributed-status.md:325-332</sub>
 - **Instability fix: a wall-banded rotational-term blend, not the full rotational update everywhere**. **Rejected:** the unblended full rotational update on the cell-centered approximate projection (unstable, PM-II instability)  <sub>collocated-attractor-campaign.md:14</sub>
@@ -246,9 +247,6 @@ is authoritative.
 - **Steady scalar advection is preconditioned by a V-cycle on the ADVECTIVE surrogate (Amendment A2)**. **Rejected:** the symmetric lumped surrogate for steady advection (preconditioned spread β ≈ Pe_h N/2π; 3-D 13 → 40 → 89 iterations at Pe_h 0 / 0.1 / 0.3 and no con  <sub>flow</sub>
 - **Steady state after acceleration: velocity-residual handover, a 12-block certification budget with an early slow exit, and a stagnation fallback (rev 1 + review R1)**. **Rejected:** requiring plain-march reachability as well (Q18: a plain verification tail costs plain steps exactly where acceleration matters — the dense bed at dt   <sub>flow</sub>
 - **Strict staggered bit-identical guard must be held through every change; AMR must work for both velocity placements or be explicitly scoped**.  <sub>sdflow-octree-amr-next.md:19-20</sub>
-- **The implicit drag carries the cut-cell row scale**. **Rejected:** adding beta to the unscaled row (acts as beta/D); a cut-cell factor in `w_f`  <sub>flow</sub>
-- **The outflow backflow term carries the cut-cell row scale**. **Rejected:** the unscaled term (beta/D)  <sub>flow</sub>
-- **The velocity multigrid's coarse operators carry the drag**. **Rejected:** falling back to Gauss-Seidel under a drag in a periodic box  <sub>flow</sub>
 - **TRAP: -DPECLET_FLOW_MREAL_DOUBLE=ON on the cmake command line silently builds float**. **Rejected:** passing -DPECLET_FLOW_MREAL_DOUBLE=ON as a normal cmake cache variable  <sub>defect-correction-campaign.md:45-46</sub>
 - **Telescoping is default on for the pressure MG since 2026-09-02; the velocity solve does not need it**. **Rejected:** telescoping the velocity solve  <sub>momentum-solve-residual-stop.md:18</sub>
 - **Ten-Cate periodic-image bug: periodic images are a union, not independent slabs**. **Rejected:** the earlier CSG-slab-per-image geometry construction (implicitly non-union)  <sub>sdf-scene-campaign.md:131</sub>
@@ -272,9 +270,11 @@ is authoritative.
 - **The float-operator guard also flags float template arguments and defaults**.  <sub>flow</sub>
 - **The host pressure-bottom factor runs a bitwise host-only schedule, with its own team constant (6)**. **Rejected:** running the device team algorithm on the host; sharing kBottomHostTeam = 8; the provisional value 2 (workstation-chosen)  <sub>flow</sub>
 - **The immersed scalar wall flux is never a two-point / series-resistance flux over the cut cell's centroid distance**. **Rejected:** the centroid two-point wall flux and the series-resistance (GFM, Liu–Fedkiw–Kang) wall and interface flux (first order; at the Maxwell disc, d/h = 128  <sub>flow</sub>
+- **The implicit drag carries the cut-cell row scale**. **Rejected:** adding beta to the unscaled row (the state until 2026-12: beta/D); a cut-cell factor in `w_f`  <sub>flow</sub>
 - **The momentum solver is chosen by the operator's CONDITION NUMBER, and the rule names no geometry**. **Rejected:** (a) selecting on whether an immersed solid is present — the rule as first landed; IBM  <sub>user</sub>
 - **The momentum stop residual is one max-reduction at the live site, the RB-GS sweep loop (F-1)**. **Rejected:** applying it in VelocityMG::solve, as the design named (the bubble column's momentum never reaches it)  <sub>flow</sub>
 - **The np>1 VoF colour parity gates gate conservation, not the pointwise field**. **Rejected:** (a) loosening 1e-11 to a number above today's 3.174e-09 — it would have been fitted to  <sub>tests/kokkos_mpi/test_vof_bc_mpi.cpp,</sub>
+- **The outflow backflow term carries the cut-cell row scale**. **Rejected:** the unscaled term (beta/D).  <sub>flow</sub>
 - **The porous "non-finite preconditioner" was a 0/0 in the bottom CG, not float storage (evidence correction)**. **Rejected:** attributing the porous non-finite preconditioner to float operator storage (the evidence cited in "Double operator storage is the DEFAULT", QUALITY_PL  <sub>flow</sub>
 - **The pressure MG depth is derived: the shallowest D >= 4 whose global coarsest grid the bottom engine admits**. **Rejected:** fixed depth 4 (the bottom grows as N: host GraphAMG 84 % of the step at 192^3, 155.6 vs 81.1 ms/step quiet RTX 5080); a per-rank coarsest extent (the   <sub>flow</sub>
 - **The pressure V-cycle is symmetric: piecewise-constant prolongation P = c·Rᵀ, palindromic smoothed bottom**. **Rejected:** FCG default / AUTO-FCG (symptom; FCG(trilinear) ≥ PCG(constant) everywhere: 12 vs 10, 143 vs 10, 247 vs 80);  <sub>flow</sub>
@@ -288,6 +288,7 @@ is authoritative.
 - **The standalone V-cycle pressure driver does not honor set_pressure_solver_params(n) and is ~30x slower at small grids**.  <sub>flow-thermal-convection-validated.md:25</sub>
 - **The transient ScalarMG level rule switches to the full table at κ_A = 1 + 4 dt'D'Σw_a ≥ 25 (Amendment A3, ruling D-WO9-3)**. **Rejected:** κ_A = 13, the design's value, kept by D-WO9-2 only because level 0 there took 11 iterations on one cold first step against G-iter's ≤ 10; κ_A ≈ 49 (co  <sub>flow</sub>
 - **The velocity MG stays FP64**. **Rejected:** an FP32 velocity V-cycle (levels >= 1 only would save <= 0.4 ms)  <sub>`doc/vof_projection_cost_design.md`</sub>
+- **The velocity multigrid's coarse operators carry the drag**. **Rejected:** replacing 'multigrid' by 'gauss_seidel' under a drag in a periodic box too, as domain BCs do: at a  <sub>flow</sub>
 - **Tier-3 PV fit: each interfacial cell's PLIC polygon is built once per curvature pass (per-cell cache), never once per target**. **Rejected:** rebuilding the polygon per target (15.6 builds per cell per pass, plicPolygon 50.0 of 81.2 ms of tier 3); a dense per-cell cache over the extended blo  <sub>flow</sub>
 - **Tier-3 PV terms come from per-cell polygon area moments, accumulated entry-parallel on the device (recorded round-off change)**. **Rejected:** per-target Green's-theorem moments (2.6× slower, FP64-heavy); a centroid point fit; a smaller support; one lane accumulating all 42 entries (FP64-issu  <sub>flow</sub>
 - **UCX_RNDV_THRESH tuning is falsified as an explanation for the np8 anomaly — leave UCX defaults**. **Rejected:** tuning UCX_RNDV_THRESH=256k  <sub>comm-scaling-plan.md:57</sub>
@@ -305,6 +306,7 @@ is authoritative.
 - **Velocity masking must be OFF with the cut-cell pressure operator**. **Rejected:** masking velocity with the cut-cell operator active  <sub>suite-distributed-status.md:94-95</sub>
 - **Velocity-diffusion MG rediscretization diverges; velocity RB-GS is the exact default**. **Rejected:** rediscretized velocity-diffusion multigrid coarse operator  <sub>suite-distributed-status.md:291-296</sub>
 - **Viscous term left plain (not epsilon-weighted) — a deliberate, documented scope choice**. **Rejected:** epsilon-weighting the viscous term  <sub>porous-eps-conservative-momentum.md:31</sub>
+- **VoF colour advection: the axis sum of the interface Courant numbers is limited to 1/2**. **Rejected:** the face cap 0.25 alone (S up to 0.75 in 3-D; C = 1.25 / -0.25 after a sweep and -0.124 after a step were constructed); a limit max(1/2, 2 cflLimit) t  <sub>USER</sub>
 - **VoF curvature: the fallback fit is bounded at 16 per cell on every path, the single field included**. **Rejected:** the 1/Delta clip on the single field (2026-09-25, still rejected: it changes under-resolved drops and  <sub>USER</sub>
 - **VoF execution model: no new submodule, kernels live in flow/src/vof/**. **Rejected:** a new submodule for VoF  <sub>vof-campaign.md:491-496</sub>
 - **Volumetric forces at the velocity location; surface forces as control-volume face integrals**. **Rejected:** interpolating every force the same way (a surface force is a face integral, not a cell  <sub>flow</sub>
@@ -320,6 +322,7 @@ is authoritative.
 - **cell_centers() vs analytic-scene placement in cell units: documented, the fix deferred to 2.0.0**. **Rejected:** changing either convention in a 1.x release (silently moves every cell-unit scene or SDF script: a numerics change and a semantic break the alias ladd  <sub>RELEASE_PREP</sub>
 - **cylinder-vortex-street dropped from the gallery; confirmed flow bug pins the fix location**. **Rejected:** shipping a sub-resolution "steady" wake result (would misrepresent physics)  <sub>peclet-examples-gallery.md:106-118</sub>
 - **fillPorousEpsGhosts: mirror-around-1 at inflow/outflow, zero-gradient at walls — one policy for RHS/coeffs/residual**. **Rejected:** reading eps ghosts in three different states across RHS/coeffs/residual  <sub>porous-cfddem-cuda-two-bugs.md:36</sub>
+- **flow has no default time step**. **Rejected:** keeping dt = 50 with a warning; rescaling a stored field when the time scale is pinned (stored state  <sub>flow</sub>
 - **flow's grid is isotropic unit spacing with no wall-normal stretching**. **Rejected:** wall-normal grid stretching  <sub>channel-dns-isotropic-grid.md:14</sub>
 - **init_mpi precedes the geometry; the order is enforced by a raise, not by a rebuild**. **Rejected:** `initMpi` rebuilding the geometry itself, as `redistribute()` does (a silent rebuild  <sub>flow</sub>
 - **predict_hierarchy(weights=) returns (rows, align) when weights are given; rows alone otherwise**. **Rejected:** a new public function for the alignment (unapproved name); an extra column in every row (breaks the existing output)  <sub>flow</sub>
@@ -391,7 +394,7 @@ is authoritative.
 - **Acceptance bar for solver-internals changes is run-scatter parity + gated defaults, not bit-identity**. **Rejected:** bit-identity as the acceptance bar  <sub>dem-sweep-efficiency-plan.md:246</sub>
 - **Adaptive multilevel stop uses the quasi-static (QS) residual, not the full fine residual or coarse-only**. **Rejected:** gating the adaptive stop on the full fine residual (over-converges flowing scenes); gating on coarse-only residual (statics degrade)  <sub>dem-multilevel-contact-solver.md:27</sub>
 - **An analytic non-spherical shape's baseRadius is its circumscribed radius**. **Rejected:** the geometric radius (end and corner contacts invisible to the broad phase and the band)  <sub>dem/docs/contact_physics_followups.md</sub>
-- **Ballistic gates compare the summed normal speed with the threshold times |Nsum|, on walls too**. **Rejected:** the bare speed 8 g dt; leaving wall manifolds out of the rule  <sub>dem</sub>
+- **Ballistic gates compare the summed normal speed with the threshold times |Nsum|, on walls too**. **Rejected:** the bare speed 8 g dt (a face contact of n points counted as ballistic at 1/n of the intended speed); leaving wall manifolds  <sub>dem</sub>
 - **Blanket persistent-contact e=0 is rejected; restitution is one-sided-only when grounded and not rising**. **Rejected:** blanket persistent-contact e=0 for all persistent contacts  <sub>packing-velocity-position-split.md:17</sub>
 - **Body-body friction accumulates normal impulse across velocity-solve iterations; plane/wall uses one-shot post-gravity load**. **Rejected:** a velocity-approach-only proxy for body-body; accumulating normal impulse for plane/wall contacts  <sub>packing-velocity-position-split.md:45</sub>
 - **Body-body multi-contact friction is quantitatively too weak (by ~coordination number Z); the fix is deferred sequential-impulse friction — since fixed with gravity on (friction-cone PGS), still live at g = 0 / Jacobi**. **Rejected:** dividing each contact's friction bound by the per-body contact count (Jacobi count-averaging) as adequate for multi-contact bulk friction  <sub>packing-friction-followup.md:17</sub>
@@ -484,6 +487,7 @@ is authoritative.
 - **Wall SDF sign convention: val − residual (container convention), not val + residual**. **Rejected:** object-SDF sign convention (val + residual) applied to a container wall SDF  <sub>porous-cfddem-cuda-two-bugs.md:43</sub>
 - **Wall friction must accumulate the transmitted force-chain load over velocity iterations, like body-body contacts**. **Rejected:** bounding wall friction by each grain's own one-shot gravity approach load  <sub>dem-sdf-walls-moving.md:52</sub>
 - **WallSdf sign convention: positive in the void, negative inside the solid wall**.  <sub>dem-sdf-walls-moving.md:15</sub>
+- **Whatever acts on a sleeping bed from outside wakes it in the same substep, read from the data**. **Rejected:** a flag in the force setter (`extForceActive`, read in three places and never set): forces also come in  <sub>dem</sub>
 - **dem set_positions (N,4): w==0 does not mean fixed — invMass remap convention**. **Rejected:** assuming w==0 in set_positions means invMass=0 (fixed)  <sub>stale-build-mphys-trees.md:14</sub>
 - **dem set_positions resets every particle to shape 0 — set_shape_ids must be called after**.  <sub>sdf-scene-campaign.md:32</sub>
 - **dem's ctest MPI launcher is pinned beside mpicxx**. **Rejected:** the PATH lookup; a hard-coded /usr/bin/mpirun fallback only when unset  <sub>dem</sub>
@@ -496,7 +500,6 @@ is authoritative.
 - **set_velocity_use_gs defaults to True; False reverts to legacy Jacobi**.  <sub>dem-colored-gauss-seidel-solver.md:13</sub>
 - **step(0.0) settling must skip the velocity solve, friction, and thermostat, and zero the growth velocity**. **Rejected:** running the full velocity pipeline during a dt==0 settle  <sub>packing-velocity-position-split.md:57</sub>
 - **step_mpi at np=1 on a periodic domain may change bitwise (wrap pairs were solved twice)**. **Rejected:** exempting np = 1 periodic from the ownership rule to keep it bitwise  <sub>dem/docs/mpi_momentum_conservation.md</sub>
-- **Whatever acts on a sleeping bed from outside wakes it in the same substep, read from the data**. **Rejected:** a flag in the force setter (forces also come through the zero-copy view); waking only the loaded body; keeping the sleep flags through a substep without sleeping  <sub>dem</sub>
 
 ### Superseded — history, do not re-derive the old reading
 
