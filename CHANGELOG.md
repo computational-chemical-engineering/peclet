@@ -245,6 +245,9 @@ The wheel builds against core v1.8.1 (was v1.3.0).
 - Full stress with cut-cell immersed solids (explicit `"full"` and AUTO): the near-wall defect is repaired; results move by O(gamma h).
   Staircase solids (`set_solid(..., cutcell_pressure=False)`) are unchanged: AUTO stays laplacian, explicit `"full"` computes as before.
 - Sharp viscous stress with solids: a block thinner than 2 cells or a staircase solid now raises a RuntimeError naming the cause.
+- A faster sharp viscous stress with identical results (flow dd65c0f): interface properties are evaluated only on rows that hold interface
+  cells. One GPU, interface in 4.85 % of the cells: stress kernels 5.08 -> 0.93 ms per step, whole step 11-17 % shorter with the interface
+  normal along x, 0.5 % along z; about 25 bytes more memory per cell.
 
 #### Fixed
 
