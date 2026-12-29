@@ -1473,6 +1473,7 @@ PSOR would have a unique least-displacement fixed point and legitimate over-rela
 - rejected: the non-accumulated POCS held at omega 1 (non-unique fixed point, cannot retract, 2.9x slower); omega 1.7 (hubs slower)
 - why: a unique, rank-independent answer and faster convergence; the user accepted the np 1 numerics change
 - supersedes: "The overlap projection is never over-relaxed: omega_pos = 1"
+- amended: 2026-12-29 (USER, Desk card dem-beds-land, option A): omega 1 under gravity; 1.5 holds without gravity only. See "The overlap projection is over-relaxed only without gravity".
 
 ---
 
@@ -1489,6 +1490,8 @@ PSOR would have a unique least-displacement fixed point and legitimate over-rela
     multilevel mode only.
 - rejected: translation-only aggregates (dL = (X_A - X_B) x J); a coarse impulse redirected through the centres (non-associated, breaks the ledger and KE); a spin-only torque (tiny rotational inertia, spurious spins); orbital-only (singular for every level-1 sphere pair); residual/Galerkin evaluation (can create KE)
 - why: dL exact, KE non-increasing per coarse step, translation recovered as I_g^-1 -> 0; supersedes S17's "report dLvel only" (contact_solve_framework.md §12)
+- amended: 2026-12-29 (USER, Desk card dem-beds-land, option A): the gate on dLvel runs in the scene without its common drift, at 1e-7 (was 1e-6 in the drifting scene,
+  where round-off on a GPU grows with the drift: up to 1.5e-6 with it, 5.1e-8 without).
 
 ---
 
@@ -1719,3 +1722,43 @@ PSOR would have a unique least-displacement fixed point and legitimate over-rela
 - effect: settled beds of 400 cubes, default pass, 17 seeds: kinetic energy per grain +58 % (95 %: +16 to +99), height +1.9 % (+0.6 to +3.2),
   the values that a bed without the pass has. Not a reason to go back.
 - gate: ctest `ballistic_gate`
+
+### The gravity velocity solve takes every closed pair, not only those predicted to overlap
+- area: dem
+- source: dem `deep-beds-land` (`27b7e48`); `dem/docs/deep_beds.md`
+- decided: 2026-12-29 (USER, Desk card dem-beds-land, option A)
+- status: settled
+- quote: |
+    A pair is closed when its gap at the start or at the predicted end of the substep is at most
+    v_rest dt + 1e-4 R, v_rest = 2 x the speed the forces on its bodies give in one substep (>= 2 g dt).
+    Not predicted to overlap: held if it carries an impulse; else it may close its gap, or approach
+    at e times its separation speed. In 'poisson' mode such a pair does not release its bank.
+- rejected: only pairs predicted to overlap (1.1.0: deep beds crushed); a margin on the predicted gap alone (crushed at dt 0.0025 and
+  0.04); resisting a pushed-back pair at its gap only (creates energy: x6 at e = 0.9, x10^4 at e = 1 in a dense gas); a reach from g alone
+  (bed under 10 weights of external force crushed); dropping the impulse of a pair that flies apart (no case with the default restitution
+  model needs it, and it takes more energy out of nearly elastic flow); the old projection without retraction (hides the fault, 1.0.0).
+- cost, accepted: nearly elastic dense flow under gravity loses energy (e 1, no friction, packing 0.5, 3 time units: -69 % at g 10, -11 % at
+  g 0.01; no difference at e 0.9). `'poisson'` gains energy in dense moving packings where 1.1.0 did not (e 0.98 at packing 0.5 x3.7e4
+  after 1000 steps in 2 of 3 starts, e 0.8 at 0.523 x2e4, e 0.5 at 0.53 x9 to x18 for a moment); it warns at every e > 0 under gravity.
+- open: a loaded pair whose gap adds up to the reach over several substeps loses its impulse; the bed then sinks 0.02 to 0.07 d within 0.2 to
+  0.7 time units (60 layers, mean speed above 0.03 after t = 5: host 18 of 32 runs 6 wide and 4 of 6 runs 12 wide, GPU 3 of 10 runs 12
+  wide, Hertz 0 of 7). It fades, the overlap stays 0.0000. Likely repair: a pair that carries an impulse leaves at a wider reach than it
+  enters; it moves every table and needs a new check.
+- why: the projection leaves a loaded pair at a gap of 0+; whether it is predicted to overlap is chance. A pair that is not lost its impulse:
+  60 layers ended at 31 instead of 41 diameters.
+- gate: `tests/python/test_deep_bed.py`, `tests/python/mpi/test_deep_bed_mpi.py`
+
+### The overlap projection is over-relaxed only without gravity
+- area: dem
+- source: dem `deep-beds-land` (`27b7e48`); `dem/docs/deep_beds.md`
+- decided: 2026-12-29 (USER, Desk card dem-beds-land, option A)
+- status: settled
+- amends: "The overlap projection is accumulated and retractable: projected SOR on each contact's net push, omega_pos = 1.5"
+- quote: |
+    omega_pos = 1 with gravity, 1.5 without. Retraction, unique fixed point and stop unchanged.
+- rejected: 1.5 with gravity (cut off at the iteration limit it leaves alternating gaps and overlaps that open loaded pairs: 60 layers without
+  friction, at dt 0.04, without stabilization, and 40 layers under net 10 weights on a ceiling crushed, and e 0.9 at dt 0.02); 1.3 (crushed
+  without friction); 1.5 with the last 4 sweeps at 1 (holds all but one case, needs the iteration number in the device loop).
+- cost, accepted: a loop that may converge needs about three times the iterations; tight packings at tiny gravity relax slower (packing 0.62,
+  200 steps: overlap 0.010, before 0.0014).
+- gate: `tests/python/test_deep_bed.py`

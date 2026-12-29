@@ -41,10 +41,14 @@ The numbers in brackets point to the evidence below the table. Full evidence per
 |---|---|---|---|
 | dem | `export_sdf` places the field wrongly in the file: stretched by r/(r-1), up to half a voxel per axis | measured | repaired on main, 29 December |
 | dem | `write_vtp`, `export_lammps`: in a bed of several shapes every grain is written with the base radius of the largest shape | measured (VTP) | repaired on main, 29 December |
-| dem | speed threshold for contacts with several points: shaped grains lose support in the default mode | read | repaired on a branch, lands next |
+| dem | speed threshold for contacts with several points: shaped grains lose support in the default mode | read | repaired on main, 29 December |
 | dem | `step()` after `init_mpi`: each rank computes alone, no message | read | repaired on main, 29 December |
 | dem | sleeping grains (on by default since 0.5.0) ignored outside forces, a new gravity or box and moved supports: a settled bed did not move under gas | measured | repaired on main, 29 December |
-| dem | with sleeping on, grains of a settled bed creep into the floor (up to 22 % of their radius in a poured bed) and into each other (17 % of a diameter); `max_overlap` leaves sleepers out | measured | cause known, in repair; until then `set_sleeping(False)` |
+| dem | with sleeping on, grains of a settled bed creep into the floor (up to 22 % of their radius in a poured bed) and into each other (17 % of a diameter); `max_overlap` leaves sleepers out | measured | creeping repaired on main, 30 December; `max_overlap` open |
+| dem | deep beds under gravity sink into themselves: in 1.1.0 60 layers end at 31 instead of 41 diameters, grains up to 0.97 d inside each other (from about 30 layers; weaker in 1.0.x) | measured against `step_hertz` | repaired on main, 30 December; warning at release 1.1.0 |
+| dem | dense flow is too fast in 1.0.0 and 1.1.0: a hopper by 13 to 14 % at a time step of 0.03 sqrt(d/g), a drum by 4 to 15 % | measured against `step_hertz` | repaired on main, 30 December (hopper within 1 %, drum 1.4 % in speed and 1.4 degrees) |
+| dem | a deep bed moves for a moment: a loaded contact is lost and the bed sinks 0.02 to 0.07 d, without overlap | measured | open, limit stated in `dem/docs/deep_beds.md` |
+| dem | `set_restitution_model('poisson')` creates energy without bound in dense moving packings | measured | warning on main, 30 December; mode not repaired |
 | dem | the overlap correction runs away in some dense beds | measured | designed, waits for a signature |
 | flow | force on single bodies that touch | measured | repaired on main, 28 December |
 | flow | implicit drag in cells cut by an immersed wall: -86 to +78 % of the gas velocity there at strong drag | measured against an exact solution | repaired on a branch, lands 29 December |

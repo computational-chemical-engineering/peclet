@@ -414,9 +414,22 @@ The wheel builds against core v1.8.1 (was v1.3.0).
 - `Simulation.solver_iterations` (read-only): the (position, velocity) iterations.
 - One `UserWarning` when gravity or an external force acts with 0 velocity iterations (the default: the velocity of grains at rest then
   grows as g t), and one when `step_mpi` runs without the sleeping that is switched on. No result changes.
+- A `UserWarning`, once per simulation, when `set_restitution_model('poisson')` runs under gravity with a restitution above 0: a dense,
+  moving packing can gain kinetic energy without bound (a settled or a falling bed did not). 1.1.0 did so without a word from e 0.9 at
+  packing 0.58; the new version also at lower e and packing (`dem/docs/deep_beds.md`).
 
 #### Changed (named numerics change)
 
+- **Every bed under gravity changes.** Beds of the impulse solver come to rest (mean speed below 0.001 diameters per time unit at the end
+  instead of 0.3 to 3.8; a deep bed can still move for a moment, see below) and are higher and looser than in 1.1.0 (10 layers of spheres
+  +11 %, 20 layers +10 %, 60 layers +31 %) and in 1.0.0 (+8 to 9 %), as in a Hertz simulation of the same bed (1.1 % lower at 60 layers).
+  Dense flow changes too: a hopper lets 12 to 13 % fewer grains through and agrees with Hertz within 1 %. Runs without gravity and
+  `step_hertz` are bit-identical.
+- Under gravity the overlap projection runs at omega 1 (1.5 before, and still without gravity). It keeps beds up without friction, at
+  large time steps, without stabilization and under a strong external force. A loop that may converge needs about three times the
+  iterations.
+- Time per step on a GPU, 96 000 grains, 60 layers: 5 to 9 % more in the first two time units, then half; 20 layers: equal, then 30 to
+  45 % less.
 - **The impulsive (`g = 0`) restitution solve applies a grid-SDF body's impulse at a refined contact
   point** — the deepest point of the body's surface in its target — instead of the centroid of the
   first shell points to cross; the centroid is kept for flat faces and multi-patch contacts. Oblique
@@ -429,6 +442,11 @@ The wheel builds against core v1.8.1 (was v1.3.0).
 
 #### Fixed
 
+- **Deep beds no longer fall through themselves.** With gravity on, the velocity solve keeps every pair that touches at the start or at the
+  predicted end of a step. 1.1.0 lost loaded pairs, and beds of more than about 30 layers were crushed (60 layers: height 31 instead of 41
+  diameters, grains 0.97 diameters inside each other). Law, results, limits and the range of the time step: `dem/docs/deep_beds.md`.
+- A sleeping grain does not move while it sleeps; it crept into the floor and into its neighbors.
+- `split_stats()["orphan_clamps"]` no longer counts round-off.
 - **Default results of non-spherical grains change.** The two stabilization passes (`set_stabilization` `'onesided'`, the default, and
   `'multilevel'`) compared a normal speed summed over the points of a contact with a speed. A face contact of n points counted as
   ballistic at 1/n of the intended limit, 8 g dt. The limit no longer depends on the number of points. In settled beds of 400 cubes with
@@ -452,6 +470,13 @@ The wheel builds against core v1.8.1 (was v1.3.0).
   steps instead of a fixed 4. For bodies with two different curvatures 4 steps could miss the point: of 1001 ellipsoid impacts 4
   missed their restitution limit, now none; the largest energy error falls from 1.9e-3 to 2.8e-4. No measurable cost (GPU, 12
   start states: -0.1 +- 0.3 % per step). Results of such impacts change slightly; analytic shapes and runs under gravity do not.
+
+#### Known limitations
+
+- A deep bed can still move for a moment: it sinks 0.02 to 0.07 diameters, without overlap (60 layers, 25 of 48 runs).
+- Nearly elastic dense flow under gravity loses energy it kept before (restitution 1: -69 % in 3 time units; no difference at 0.9).
+- Grains pass into each other for a moment when the impact speed times the time step exceeds 0.15 diameters. A bed pressed only by external
+  forces, without gravity, is still crushed.
 
 ### `peclet-pnm`
 

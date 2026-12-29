@@ -384,7 +384,7 @@ is authoritative.
 
 ## dem — XPBD, contacts, packing
 
-112 in force, 7 superseded — full text in [`decisions/dem.md`](decisions/dem.md)
+114 in force, 7 superseded — full text in [`decisions/dem.md`](decisions/dem.md)
 
 ### In force
 
@@ -466,8 +466,10 @@ is authoritative.
 - **Symmetric release beats one-sided grounded release**. **Rejected:** one-sided grounded release  <sub>dem-event-level-restitution.md:45</sub>
 - **The 'jacobi' velocity solver diagnostic is mass-split Jacobi**.  <sub></sub>
 - **The Gauss-Seidel colourings are complete by construction: 64 colours, no forced colour, hub copies above 32 edges**. **Rejected:** forcing colour 62 (a same-colour race: CUDA dP 1e-2); leaving edges to the per-body  <sub>dem/docs/contact_solve_framework.md</sub>
+- **The gravity velocity solve takes every closed pair, not only those predicted to overlap**. **Rejected:** only pairs predicted to overlap (deep beds crushed); a margin on the predicted gap alone; dropping the impulse of a pair that flies apart  <sub>dem/docs/deep_beds.md</sub>
 - **The MPI velocity/position solve reuses the single-GPU driver via a Hooks template, not a separate implementation**. **Rejected:** a rank-local adaptive-stop break under MPI  <sub>dem-mpi-solver-port-plan.md:15</sub>
 - **The Moreau e = 1 energy gate runs at dt = 1e-4**. **Rejected:** widening the bound to 2e-4 at dt = 1e-2 (would hide a real law defect of that size)  <sub>session</sub>
+- **The overlap projection is over-relaxed only without gravity** (1 with gravity, 1.5 without). **Rejected:** 1.5 with gravity (deep beds crushed in hard cases); 1.3; 1.5 with the last sweeps at 1  <sub>dem/docs/deep_beds.md</sub>
 - **The PGS restitution target is Moreau's: -e u- on every closed contact above the resting threshold**. **Rejected:** Newton's target (creates energy); the sequential event one-shot + support solve (large implementation, the architect's option S); a user-facing A/B sw  <sub>USER</sub>
 - **The adaptive stop of a phase with copies includes the consensus correction**. **Rejected:** gate relaxation to the plateau value; a stop on the fine residual alone  <sub>dem/docs/contact_solve_framework.md</sub>
 - **The correct fix, if needed, is proper sequential-impulse friction with an accumulated per-contact tangential impulse clamped to the total Coulomb bound**. **Rejected:** the current Jacobi count-averaged friction scheme, for quantitative frictional-packing studies  <sub>packing-friction-followup.md:26</sub>
@@ -476,7 +478,7 @@ is authoritative.
 - **The distributed step's local particle order is canonical (ascending source rank), never MPI arrival order**. **Rejected:** accepting arrival-order nondeterminism; changing core's NBX delivery order  <sub>dem</sub>
 - **The force engine was generalized into a Law/Hooks-templated driver per the device-first + MPI directive**. **Rejected:** a Hertz-only, non-generalized implementation  <sub>dem-mpi-solver-port-plan.md:40</sub>
 - **The multilevel-stabilizer rebound loss is an under-convergence artifact, not a momentum-sink effect — refuting the project's original premise**. **Rejected:** the mission brief's premise that a momentum-conserving stabilizer sink was deleting the rebound  <sub>dem-multilevel-contact-solver.md:42</sub>
-- **The overlap projection is accumulated and retractable: projected SOR on each contact's net push, omega_pos = 1.5**. **Rejected:** the non-accumulated POCS held at omega 1 (non-unique fixed point, cannot retract, 2.9x slower); omega 1.7 (hubs slower)  <sub>dem/docs/contact_solve_framework.md</sub>
+- **The overlap projection is accumulated and retractable: projected SOR on each contact's net push, omega_pos = 1.5** (since 2026-12-29 without gravity only; omega 1 under gravity). **Rejected:** the non-accumulated POCS held at omega 1 (non-unique fixed point, cannot retract, 2.9x slower); omega 1.7 (hubs slower)  <sub>dem/docs/contact_solve_framework.md</sub>
 - **The overlap projection is coloured and swept per contact pair, all points of a pair sequentially in one work item**. **Rejected:** per-point colouring with hub copies (20+ copies per ring)  <sub></sub>
 - **The overlap projection's diagonal is the translational effective mass invM_A + invM_B**. **Rejected:** computeW's rotational term (a rotation never applied; world arm x body-frame inertia, not frame-indifferent; overstated the stop metric)  <sub>dem/docs/contact_physics_followups.md</sub>
 - **Two-way shell detection is opt-in; the default stays one-way**. **Rejected:** two-way by default (per-step cost where not needed; USER efficiency directive); merging the two directions (no measured benefit)  <sub>USER</sub>
