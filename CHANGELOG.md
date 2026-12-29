@@ -410,6 +410,13 @@ The wheel builds against core v1.8.1 (was v1.3.0).
 
 #### Fixed
 
+- **Default results of non-spherical grains change.** The two stabilization passes (`set_stabilization` `'onesided'`, the default, and
+  `'multilevel'`) compared a normal speed summed over the points of a contact with a speed. A face contact of n points counted as
+  ballistic at 1/n of the intended limit, 8 g dt. The limit no longer depends on the number of points. In settled beds of 400 cubes with
+  the default pass the kinetic energy per grain is 58 % higher (95 % interval 16 to 99 %) and the bed 1.9 % higher (0.6 to 3.2 %), as
+  without the pass; the mean overlap is unchanged. For cylinders and trilobes no change was seen.
+- Spheres change only with `'multilevel'` and only where one touches several walls. If it approaches a single one of them the limit is
+  1.41 (edge) or 1.22 (corner) times the exact one.
 - **Sleeping grains did not react (results change).** A sleeping grain ignored external forces, a new gravity, box, size or state, and
   supports that were moved or taken away: a settled bed did not move when gas was blown through it. All of these wake the bed now, and while
   an external force acts or a wall has a surface velocity nothing sleeps, so such runs are slower.

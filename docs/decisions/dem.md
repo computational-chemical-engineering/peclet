@@ -1704,3 +1704,18 @@ PSOR would have a unique least-displacement fixed point and legitimate over-rela
 - not changed: the wake threshold of 40 x the resting floor (entry "Sleep hysteresis ..."). A neighbour slower than
   80 dt |g| does not wake a sleeper, and a hit does not travel through touching sleepers.
 - gate: `tests/python/test_sleeping.py`
+
+### Ballistic gates compare the summed normal speed with the threshold times |Nsum|, on walls too
+- area: dem
+- source: dem `f50d778`; `dem/docs/gate_multipoint_2026-12.md`
+- decided: 2026-12-29 (USER, Desk card dem-gate-land, option A: one rule for all contacts)
+- status: settled
+- decision: `computeSideFlags` (`'onesided'`) and `mldetail::eligible` (`'multilevel'`) call a contact ballistic when `|vn0| > 8 g dt |Nsum|`.
+  `vn0` is a sum over the points of a manifold, so the threshold carries the length of the summed normal, as in every other use of `vn0`.
+- rejected: the bare speed 8 g dt (a face contact of n points counted as ballistic at 1/n of the intended speed); leaving wall manifolds
+  out of the rule (spheres in boxes would stay bit-identical in `'multilevel'`, shaped grains on walls would keep the wrong limit).
+- known: all walls that a body touches form one manifold. If a sphere in an edge or a corner approaches only one of them, the limit is 1.41 or
+  1.22 times the exact one; exact in both cases would be the largest speed over the points, which the manifold does not keep.
+- effect: settled beds of 400 cubes, default pass, 17 seeds: kinetic energy per grain +58 % (95 %: +16 to +99), height +1.9 % (+0.6 to +3.2),
+  the values that a bed without the pass has. Not a reason to go back.
+- gate: ctest `ballistic_gate`
