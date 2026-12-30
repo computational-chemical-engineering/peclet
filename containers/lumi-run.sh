@@ -27,6 +27,7 @@ for d in "/scratch/${SLURM_JOB_ACCOUNT:-}" "/project/${SLURM_JOB_ACCOUNT:-}" "/f
   if [[ -n "${SLURM_JOB_ACCOUNT:-}" && -d "$d" ]]; then BIND+=",$d"; fi
 done
 
+ROCM=()
 case "$MODE" in
   container) ;;
   cray)
@@ -47,6 +48,7 @@ case "$MODE" in
     fi
     if [[ -z "$GTL" ]]; then echo "lumi-run.sh: libmpi_gtl_hsa.so (GTL) not found" >&2; exit 1; fi
     export MPICH_GPU_SUPPORT_ENABLED=1
+    ROCM=(--rocm)
     BIND+=",/opt/cray,/usr/lib64/libcxi.so.1,/usr/lib64/libjansson.so.4"
     INJECT="${CRAY_LD_LIBRARY_PATH}:/opt/rocm/lib"
     export APPTAINERENV_LD_LIBRARY_PATH="$INJECT" SINGULARITYENV_LD_LIBRARY_PATH="$INJECT"
@@ -61,5 +63,6 @@ BIND="${PECLET_LUMI_BIND:-$BIND}"
 export APPTAINER_BIND="${BIND}${APPTAINER_BIND:+,$APPTAINER_BIND}"
 export SINGULARITY_BIND="$APPTAINER_BIND"
 
-# --rocm binds the GPU devices (/dev/kfd, /dev/dri) and the host ROCm user stack.
-exec "$RUN" exec --rocm "$SIF" python3 "$@"
+# LUMI shows the GPU devices in every container. --rocm would also put a part of the host's ROCm libraries
+# before those of the image; in container mode the image brings a complete ROCm of its own.
+exec "$RUN" exec "${ROCM[@]}" "$SIF" python3 "$@"
