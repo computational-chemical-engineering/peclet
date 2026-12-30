@@ -1,7 +1,8 @@
 # Running peclet on LUMI (CSC / EuroHPC)
 
 > **Status, 30 December 2026.** Release 1.5.0 built from source on `LUMI/25.09` runs on LUMI-G: small flow and particle
-> tests pass on 1 and 8 GCDs of one node (§5). Not tested: more than one node, large cases, the software after the January 2027
+> tests pass on 1 and 8 GCDs of one node, and a packed bed of 57 million cells gives the published velocity and permeability (§5).
+> Not tested: more than one node, particles under gravity, the software after the January 2027
 > upgrade. **Do not use the `peclet-hip` image of release 1.5.0:** its flow, dem, voro and pnm modules cannot be loaded
 > (§3).
 
@@ -140,5 +141,28 @@ source build, so this blocks the pip route too. Experiments are ordered in
 | Permeability, 32³ sphere array (reference 5.845422163491) | 5.845422163491 | 5.845422163491 | 5.845422163491 |
 | 4,096 colliding spheres, no gravity, 1,000 steps | none lost | none lost | |
 
-The permeability differs from the reference by 1.8e-14 relative. Points 1 and 2 are met; 3 is open; 4 failed for the 1.5.0 image (§3). These
+The permeability differs from the reference by 1.8e-14 relative. Points 1 to 3 are met (3: see below); 4 failed for the 1.5.0 image (§3). These
 cases are far too small for timings.
+
+**Packed bed, 30 December 2026.** 1,043 spheres, 384³ = 56.6 million cells, periodic, 3 + 10 time steps with `scaling_bench.py`, device MPI
+buffers, one `dev-g` node, `LUMI/25.09`. Two versions: release 1.5.0 (flow 1.4.0) and `main` at suite commit `50cdc02` (flow `e55310d`),
+both built from source. Median time of 10 steps, one run each:
+
+| GCDs | 1.5.0: time per step | 1.5.0: memory per GCD | `main` 50cdc02: time per step | `main` 50cdc02: memory per GCD |
+|---|---|---|---|---|
+| 1 | does not fit | | 3.56 s | 46.2 GiB |
+| 2 | 2.05 s | 44.4 GiB | 2.04 s | 23.7 GiB |
+| 4 | 1.11 s | 22.7 GiB | 1.10 s | 12.4 GiB |
+| 8 | 0.71 s | 11.6 GiB | 0.66 s | 6.5 GiB |
+
+- With 1.5.0 the largest bed run on one GCD was 320³ cells: 2.20 s per step, 51.0 GiB.
+- **Mean velocity after 13 steps:** 1.638890208586e-4 with 1.5.0, 1.638890190535e-4 with `main`. Within each version the value is the same on every
+  number of GCDs and in a CPU run with 8 ranks, to 2e-15 relative. The two versions differ by 1.1e-8 relative, on the CPU as on
+  LUMI, so this comes from the code and not from the machine. Pressure iterations per step: 29.7 with 1.5.0, 28.6 with `main`.
+- **Steady state,** 1.5.0 on 8 GCDs: k/R² = 0.01712242 after 40 steps, as in the published record.
+- The published H100 step times (1.84 s on one GPU, 0.57 s on eight) are of release 1.1.0. The versions differ, so these numbers do not give the
+  speed of a GCD relative to an H100; that needs the same version on both machines.
+- **Zick and Homsy sphere arrays** (gallery page `zick-homsy`), one GCD: all nine printed drag factors reproduced to their three decimals,
+  with both versions.
+- A first steady-state run was cancelled after 6 minutes: its stopping tolerance had been set to 1e-8 instead of the 1e-5 of the record. A first attempt
+  on 2 and 4 GCDs did not start, because of a wrong CPU mask in the job script. Both were repeated.

@@ -13,10 +13,11 @@ Marks: [LUMI] read on LUMI's pages on 2026-12-22; [inf] inference, not tested.
   libraries also need a newer glibc (2.38) than it has (2.35). The image route of package A ends here. `hip.def` now loads every module
   at build time (`tools/release/check_modules_load.py`); whether an image of the present recipe passes is not known yet.
 - LUMI is down from 11 to 29 January for its upgrade.
+- **The packed bed at 384^3 passes G3, G4 (with `main`) and G5 on 1 to 8 GCDs, and Zick and Homsy is reproduced** (30 December; numbers in
+  [LUMI.md](LUMI.md) section 5). Release 1.5.0 and `main` 50cdc02 were both run; each number there names its version.
 - **Release 1.5.0 needs too much memory for 384^3 cells on one GCD** (fact 6). Solved after the release: `flow` b1443ea (23 Dec) stores
   the cut-cell data for the cut cells only. The runs at 384^3 need a build of `main` or the next release; with 1.5.0, 320^3 per GCD.
-- Next: G3 to G6 with the source build before 11 January, as far as time allows; one Containers run for `hip` to see whether the new image passes
-  the load check. No job without the user's go.
+- Next: an image that fits LUMI's present software, and its smoke test (rest of G6). No job without the user's go.
 - `Containers` and `Site` are pinned to `ubuntu-24.04` (`3ec1361`): Apptainer 1.3.6 does not install on 26.04.
 
 **Packages, in order.** Each waits for the gates of the one before.
@@ -31,7 +32,8 @@ Marks: [LUMI] read on LUMI's pages on 2026-12-22; [inf] inference, not tested.
 | F Communication | Coarse-grid gather on the device, fewer halo exchanges, rank and network-card placement | results unchanged |
 | G Coupled CFD-DEM | Fluidized bed, 965k to about 10^7 particles | to be written |
 
-Expected step time on a GCD: twice the H100's, from memory bandwidth [inf]: 3.7 s on one GCD, 5.7 s at 32. G5 replaces this.
+Expected step time on a GCD, from memory bandwidth and the H100 record of release 1.1.0 [inf]: 3.7 s on one GCD, 5.7 s at 32. Measured on one GCD:
+3.56 s (`main` 50cdc02).
 Scaling runs write no fields. Nothing on LUMI is backed up.
 
 ## 1a. End goal (user, 2026-12-23): a LUMI package that other researchers can use
@@ -71,7 +73,8 @@ suite; every release publishes package and image under the same version. Publish
    Half of the memory (840 of 1,682 bytes per cell at 160^3) is the cut-cell overlay of the momentum equation, allocated for every cell
    (`maxCut = nx*ny*nz`, `flow_ibm_core.hpp`), also without solids. The bed uses 13 % of it at 192^3. Since `flow` b1443ea it holds the
    number of cut cells plus 10 %, and grows when a solid moves. Bed on the RTX 5080: 6,446 to 3,542 MiB at 160^3, 10,754 to 5,714 MiB at
-   192^3. Fields bit for bit the same on 1 to 8 ranks, host and CUDA, with moving solids and load balancing. Not tested: HIP; 384^3;
+   192^3. Fields bit for bit the same on 1 to 8 ranks, host and CUDA, with moving solids and load balancing. Measured on LUMI on 30 December:
+   46.2 GiB at 384^3 with `main` 50cdc02, 51.0 GiB at 320^3 with 1.5.0, both as extrapolated. Not tested:
    the coupled CFD-DEM drivers (before package G: one coupled case against the previous `flow`, 6e0aa07).
    The bed file is not under version control: sha256 `4a230704462ec7b4...`, copies in `peclet-examples/benchmarks/momentum-solver/`.
 7. `main` is compiled for HIP only on a version tag or by a manual run of `Containers`.
@@ -117,12 +120,12 @@ then PyTorch). They lie on LUMI under `/appl/local/laifs/containers/` and, all l
 | G0 HIP compile of the chosen version on ROCm 7 | all modules link; import works | links: PASS 22 Dec, on the workstation and as a full image in GitHub run 51085178685 (not published); import needs LUMI |
 | G1 Install, each route | `execution_space` = HIP, `has_mpi` true, log shows device buffers when asked for | source build 1.5.0 on 25.09: **PASS** 30 Dec. 1.5.0 image: **MISS**, modules do not load |
 | G2 Small sphere array, 1 and 8 GCDs | identical printed permeability (as in the Snellius smoke test); DEM particle count unchanged | source build 1.5.0: **PASS** 30 Dec, k = 5.845422163491 on 1 and 8 GCDs, device buffers and host staging; 4,096 spheres kept (test without gravity). Image: MISS (G1) |
-| G3 Bed of 1,043 spheres, 384^3 | mean velocity within 1e-10 relative of the reference of the same version and step count, for all rank counts; steady k/R^2 = 0.01712242 | open |
-| G4 Memory, 384^3 on one GCD | peak at most 58 GB of 64 GB; else 320^3 for all runs | 1.5.0: MISS (90 GB or more, extrapolated); with `flow` b1443ea 49 GB (extrapolated); LUMI run open |
-| G5 Step time, one GCD, bed | at most 5.5 s (expected 3.7 s; H100 1.84 s). Above it: tune before scaling | open |
-| G6 Zick and Homsy case; same smoke test in the container | gallery reference reproduced to its stated tolerance; container result equal to the source build | open |
+| G3 Bed of 1,043 spheres, 384^3 | mean velocity within 1e-10 relative of the reference of the same version and step count, for all rank counts; steady k/R^2 = 0.01712242 | **PASS** 30 Dec, 1.5.0 on 2, 4, 8 GCDs and `main` 50cdc02 on 1, 2, 4, 8: 2e-15 from the CPU run of the same `flow`; steady value reproduced (1.5.0, 8 GCDs) |
+| G4 Memory, 384^3 on one GCD | peak at most 58 GB of 64 GB; else 320^3 for all runs | 1.5.0: MISS (90 GB or more, extrapolated). `main` 50cdc02: **PASS** 30 Dec, 46.2 GiB = 49.6 GB |
+| G5 Step time, one GCD, bed | at most 5.5 s (expected 3.7 s; H100 1.84 s with release 1.1.0). Above it: tune before scaling | **PASS** 30 Dec, 3.56 s with `main` 50cdc02 |
+| G6 Zick and Homsy case; same smoke test in the container | gallery reference reproduced to its stated tolerance; container result equal to the source build | Zick and Homsy: **PASS** 30 Dec, nine values, both versions. Container: open |
 | G7 Halo benchmark, all layouts of 2, 4, 8 GCDs and 2 nodes | no layout slower than 2 times host staging; otherwise host staging for that case, stated in every table | open |
-| G8 Weak scaling up to 4 nodes (32 GCDs) | weak efficiency at least 50 % (Snellius: 64 % bed, 73 % Taylor-Green); pressure iterations 29.7 +/- 1, at most 33 | open |
+| G8 Weak scaling up to 4 nodes (32 GCDs) | weak efficiency at least 50 % (Snellius: 64 % bed, 73 % Taylor-Green); pressure iterations 29.7 +/- 1, at most 33 | open. `main` 50cdc02 already needs 28.6 on one node, 0.1 below this band, which was set for 1.5.0: set the band for the chosen version before the series |
 | G9 First rung above 2^31 cells (8 nodes, 64 GCDs) | G3 velocity check and G8 iterations hold | open |
 | G10 Before 256 nodes | G3 check holds at 128 nodes; budget left for both runs and one repeat; the user's go | open |
 | G11 Image against source build, same version, bed and Taylor-Green, 1 GCD, 1 node, 4 nodes, 3 repetitions | image at most 3 % slower per step, at every size. Otherwise: find the cause (MPI, ROCm, compiler flags), try the host's MPI in the image; if it stays slower, `build` becomes the advised route for large runs and the instructions give the difference | open |
