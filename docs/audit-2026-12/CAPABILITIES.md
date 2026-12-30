@@ -44,11 +44,20 @@ The numbers in brackets point to the evidence below the table. Full evidence per
 | dem | speed threshold for contacts with several points: shaped grains lose support in the default mode | read | repaired on main, 29 December |
 | dem | `step()` after `init_mpi`: each rank computes alone, no message | read | repaired on main, 29 December |
 | dem | sleeping grains (on by default since 0.5.0) ignored outside forces, a new gravity or box and moved supports: a settled bed did not move under gas | measured | repaired on main, 29 December |
-| dem | with sleeping on, grains of a settled bed creep into the floor (up to 22 % of their radius in a poured bed) and into each other (17 % of a diameter); `max_overlap` leaves sleepers out | measured | creeping repaired on main, 30 December; `max_overlap` open |
+| dem | with sleeping on, grains of a settled bed creep into the floor (up to 22 % of their radius in a poured bed) and into each other (17 % of a diameter); `max_overlap` leaves sleepers out | measured | creeping repaired on main, 30 December; `max_overlap` too |
 | dem | deep beds under gravity sink into themselves: in 1.1.0 60 layers end at 31 instead of 41 diameters, grains up to 0.97 d inside each other (from about 30 layers; weaker in 1.0.x) | measured against `step_hertz` | repaired on main, 30 December; warning at release 1.1.0 |
 | dem | dense flow is too fast in 1.0.0 and 1.1.0: a hopper by 13 to 14 % at a time step of 0.03 sqrt(d/g), a drum by 4 to 15 % | measured against `step_hertz` | repaired on main, 30 December (hopper within 1 %, drum 1.4 % in speed and 1.4 degrees) |
 | dem | a deep bed moves for a moment: a loaded contact is lost and the bed sinks 0.02 to 0.07 d, without overlap | measured | open, limit stated in `dem/docs/deep_beds.md` |
 | dem | `set_restitution_model('poisson')` creates energy without bound in dense moving packings | measured | warning on main, 30 December; mode not repaired |
+| dem | `step_hertz` in calls of 16 steps or fewer keeps its first list of pairs and walls (since 0.4.0): grains pass through each other and the floor | measured | repaired on main, 30 December |
+| dem | `step_hertz` ignores analytic walls, external forces and torques, the thermostat and growth | measured | refused on main, 30 December |
+| dem | elongated and flat grains: `step_hertz` has no gyroscopic term (14 % of the angular momentum in 0.8 turn); `step` gives a freely spinning body energy until NaN | measured | repaired on main, 30 December |
+| dem | grains of a few millimeters in SI units: boxes and tubes hardly turn, `build_particle` gives a wrong inertia | measured | repaired on main, 30 December |
+| dem | `step`, walls given as a grid: normals 21 degrees off for grains of 10 um; far from the origin grains fall through | measured | repaired on main, 30 December |
+| dem | `step_hertz_mpi` after a rebalance, or after masses, materials or scales are set between calls: momentum 3 to 8 % off, or NaN | measured | repaired on main, 30 December |
+| dem | `set_wall_velocity`, or adding a wall, drops the material id of a wall | measured | repaired on main, 30 December |
+| dem | `step_hertz` on several ranks: a body with more than 14 contacts to another rank loses springs | read | open |
+| dem | deep beds of cubes keep overlaps of about 0.2 of their size | measured | open |
 | dem | the overlap correction runs away in some dense beds | measured | designed, waits for a signature |
 | flow | force on single bodies that touch | measured | repaired on main, 28 December |
 | flow | implicit drag in cells cut by an immersed wall: -86 to +78 % of the gas velocity there at strong drag | measured against an exact solution | repaired on a branch, lands 29 December |

@@ -385,10 +385,12 @@ is authoritative.
 
 ## dem — XPBD, contacts, packing
 
-114 in force, 7 superseded — full text in [`decisions/dem.md`](decisions/dem.md)
+119 in force, 7 superseded — full text in [`decisions/dem.md`](decisions/dem.md)
 
 ### In force
 
+- **`step_hertz` refuses what it does not carry out, and its read-outs of the impulse solver raise**. **Rejected:** ignoring the settings; filling the read-outs  <sub>dem/docs/solver_details.md</sub>
+- **`step` takes the normal of a grid wall as the slope of the interpolated samples in the cell**. **Rejected:** a difference over 1e-4 length units, over 1e-4 of the grain, or over one cell  <sub>dem/docs/solver_details.md</sub>
 - **A body updated in several places is solved through copies: mass splitting for projection-form updates, exclusive holding for the one-shot restitution sweep**. **Rejected:** raw ghost-increment sums for the one-shot (tri e=0.8 KE 0.333 -> 0.555); mass  <sub>dem/docs/contact_solve_framework.md;</sub>
 - **A multilevel coarse vertex carries the mass of its folded copies, a*m/k**. **Rejected:** solve-view masses (non-conservative at a folded hub); fold after the coarse cycle  <sub>dem/docs/contact_solve_framework.md</sub>
 - **A periodic self-image contact is owned outright when its twin image is absent**. **Rejected:** the unconditional lower-gid rule for self-image pairs  <sub>dem/docs/contact_solve_framework.md</sub>
@@ -437,6 +439,7 @@ is authoritative.
 - **Kinetic-separation unloading gate beats eager v0til<0 gate**. **Rejected:** eager v0til<0 unloading gate  <sub>dem-event-level-restitution.md:47</sub>
 - **Legacy friction applies +-J_t at one point, the contact midpoint**.  <sub></sub>
 - **Legacy one-shot friction cluster stays gated off on the PGS path**. **Rejected:** running the legacy one-shot friction cluster on the PGS path  <sub>dem-dosta-benchmark.md:154</sub>
+- **Limits in dem are relative to the grain, never numbers in length, mass or time units**. **Rejected:** absolute limits (fail for millimeter grains in SI units)  <sub>dem/docs/solver_details.md</sub>
 - **MPI drum geometry must use a rounded profile, not a sharp barrel+flat-cap min-SDF**. **Rejected:** a sharp barrel+flat-cap min-composited SDF for a drum under MPI  <sub>dem-sdf-walls-moving.md:33</sub>
 - **Mode "ordered" (level-ordered symmetric sweeps) is measured insufficient and kept only for A/B, not shipped as default**. **Rejected:** "ordered" mode as a production stabilization mode  <sub>dem-multilevel-contact-solver.md:67</sub>
 - **Multilevel coarse bodies are rigid 6-DOF aggregates (projection form, spins included)**. **Rejected:** translation-only aggregates (dL = (X_A - X_B) x J); a coarse impulse redirected through the centres (non-associated, breaks the ledger and KE); a spin  <sub>dem/docs/contact_physics_followups.md</sub>
@@ -466,6 +469,7 @@ is authoritative.
 - **Strategy B: build standalone Kokkos units, then one clean cut to flip demgpu**. **Rejected:** making cuBQL and Kokkos coexist incrementally in demgpu  <sub>cuda-kokkos-migration.md:143-146</sub>
 - **Symmetric release beats one-sided grounded release**. **Rejected:** one-sided grounded release  <sub>dem-event-level-restitution.md:45</sub>
 - **The 'jacobi' velocity solver diagnostic is mass-split Jacobi**.  <sub></sub>
+- **The free rotation of a body with unequal moments is a symmetric splitting into turns about its principal axes**. **Rejected:** the explicit gyroscopic term (gains energy, NaN); no term; a midpoint scheme that keeps L  <sub>dem/docs/solver_details.md</sub>
 - **The Gauss-Seidel colourings are complete by construction: 64 colours, no forced colour, hub copies above 32 edges**. **Rejected:** forcing colour 62 (a same-colour race: CUDA dP 1e-2); leaving edges to the per-body  <sub>dem/docs/contact_solve_framework.md</sub>
 - **The gravity velocity solve takes every closed pair, not only those predicted to overlap**. **Rejected:** only pairs predicted to overlap (deep beds crushed); a margin on the predicted gap alone; dropping the impulse of a pair that flies apart  <sub>dem/docs/deep_beds.md</sub>
 - **The MPI velocity/position solve reuses the single-GPU driver via a Hooks template, not a separate implementation**. **Rejected:** a rank-local adaptive-stop break under MPI  <sub>dem-mpi-solver-port-plan.md:15</sub>
@@ -490,6 +494,7 @@ is authoritative.
 - **Wall SDF sign convention: val − residual (container convention), not val + residual**. **Rejected:** object-SDF sign convention (val + residual) applied to a container wall SDF  <sub>porous-cfddem-cuda-two-bugs.md:43</sub>
 - **Wall friction must accumulate the transmitted force-chain load over velocity iterations, like body-body contacts**. **Rejected:** bounding wall friction by each grain's own one-shot gravity approach load  <sub>dem-sdf-walls-moving.md:52</sub>
 - **WallSdf sign convention: positive in the void, negative inside the solid wall**.  <sub>dem-sdf-walls-moving.md:15</sub>
+- **Whatever a `step_hertz` contact keeps from step to step goes with its pair key; the pair list never changes a result**. **Rejected:** a reset at the renewal; a test at the start of every call  <sub>dem/docs/solver_details.md</sub>
 - **Whatever acts on a sleeping bed from outside wakes it in the same substep, read from the data**. **Rejected:** a flag in the force setter (`extForceActive`, read in three places and never set): forces also come in  <sub>dem</sub>
 - **dem set_positions (N,4): w==0 does not mean fixed — invMass remap convention**. **Rejected:** assuming w==0 in set_positions means invMass=0 (fixed)  <sub>stale-build-mphys-trees.md:14</sub>
 - **dem set_positions resets every particle to shape 0 — set_shape_ids must be called after**.  <sub>sdf-scene-campaign.md:32</sub>

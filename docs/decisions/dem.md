@@ -1762,3 +1762,58 @@ PSOR would have a unique least-displacement fixed point and legitimate over-rela
 - cost, accepted: a loop that may converge needs about three times the iterations; tight packings at tiny gravity relax slower (packing 0.62,
   200 steps: overlap 0.010, before 0.0014).
 - gate: `tests/python/test_deep_bed.py`
+
+### The free rotation of a body with unequal moments is a symmetric splitting into turns about its principal axes
+- area: dem
+- source: dem `484e248`; `dem/docs/solver_details.md`
+- decided: 2026-12-30 (USER, Desk card dem-next-land, option A)
+- status: settled
+- decision: turns x y z y x (Dullweber, Leimkuhler, McLachlan 1997), in double inside the kernel, for moments more than 1e-6 apart (relative); in `step_hertz`
+  after the torque of the step, in `step` after the contact solve. Second order, |L| exact up to single precision.
+- rejected: the explicit term -I^-1 (w x I w) dt of the earlier `step` (first order, energy +13 % in 100 turns at 1000 steps per turn, NaN at 100 steps
+  per turn); no term at all, as in the earlier `step_hertz` (14 % of the angular momentum in 0.8 turn); a midpoint scheme that keeps L (energy
+  error grows with time, 100 times more round-off in single precision).
+- accuracy of one impact: dL/|L| <= 1e-5 at t_c/500 and t_c/1000 (float32 state; the first limit of 1e-6 was missed). A smaller time step does not help.
+- gate: `tests/python/test_free_rotation.py`
+
+### Whatever a `step_hertz` contact keeps from step to step goes with its pair key; the pair list never changes a result
+- area: dem
+- source: dem `484e248`; `dem/docs/solver_details.md`
+- decided: 2026-12-30 (USER, Desk card dem-next-land, option A)
+- status: settled
+- decision: springs and patch stiffness survive a renewal of the list and a migration; whether the list is due is state of the particles, counted across
+  calls, so n calls of one step equal one call of n steps, bit for bit, and `skin_frac` never changes a collision.
+- rejected: a reset at the renewal ("one mis-damped step, harmless": up to 1.6 % of the impact speed); a test at the start of every call (one more
+  reduction per call, and n calls would differ from one call).
+- gate: `tests/python/test_hertz_calls.py`, `test_hertz_history.py`, `tests/python/mpi/test_hertz_calls_mpi.py`, `test_hertz_history_mpi.py`
+
+### `step_hertz` refuses what it does not carry out, and its read-outs of the impulse solver raise
+- area: dem
+- source: dem `484e248`; `dem/docs/solver_details.md`
+- decided: 2026-12-30 (USER, Desk card dem-next-land, option A)
+- status: settled
+- decision: walls made with `add_analytic_wall`, external forces and torques, the thermostat and growing particles raise on every rank before anything is
+  changed; after `step_hertz`, `num_contacts`, `num_manifolds` and `max_overlap` raise until they are measured again.
+- rejected: ignoring them without a word (grains fell through such walls); filling the read-outs (one more pass over the pair list per call). Settings that
+  only steer the impulse solve stay allowed.
+- gate: `tests/python/test_hertz_refusals.py`
+
+### Limits in dem are relative to the grain, never numbers in length, mass or time units
+- area: dem
+- source: dem `484e248`; `dem/docs/solver_details.md`
+- decided: 2026-12-30 (USER, Desk card dem-next-land, option A)
+- status: settled
+- decision: shell spacing, inertia, inverse mass, thermostat temperature and output ranges scale with the grain or are tests on zero.
+- rejected: absolute limits (1e-3, 1e-4, 1e-6), which fail for grains of millimeters in SI units.
+- gate: `tests/python/test_unit_scale.py` (13 scenes in other units of length, time and mass)
+
+### `step` takes the normal of a grid wall as the slope of the interpolated samples in the cell
+- area: dem
+- source: dem `484e248`; `dem/docs/solver_details.md`
+- decided: 2026-12-30 (USER, Desk card dem-next-land, option A)
+- status: settled
+- decision: the analytic gradient of the trilinear interpolant, on a node plane the mean of both sides; no difference step.
+- rejected: a difference over 1e-4 length units (21 degrees off for grains of 10 um); over 1e-4 of the grain (lost in the rounding of the coordinate far from
+  the origin: grains fell through; never released); over one cell, as `step_hertz` has it (smoother on round walls, 0.01 instead of 1.1 degree,
+  but in a corner of one wall grid grains are pushed off up to 1.2 d from the side wall instead of 0.9).
+- gate: ctest `wall_gradient`, `tests/python/test_far_from_origin.py`

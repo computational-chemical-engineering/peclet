@@ -433,6 +433,16 @@ The wheel builds against core v1.8.1 (was v1.3.0).
 
 #### Changed (named numerics change)
 
+- **Rotation of elongated and flat grains (results change).** `step_hertz` had no gyroscopic term: the angular momentum of a free body turned
+  with it, 14 % off after 0.8 turn for moments 1:2:3. `step` had one that gave a freely spinning body energy without limit: NaN within 100 turns at
+  100 steps per turn. Both now use a second-order splitting (100 turns: angular momentum within 1.2e-5). Every body with unequal moments
+  changes, tubes included; spheres and cubes do not. Bed of 512 ellipsoids with `step`: height 4.59(4) before, 4.58(3) after; small silo of
+  ellipsoids, 15 starts: 129(2) and 123(3) grains per time, difference -5 +- 3 %. Packings of cylinders and rings without gravity, 8 starts each:
+  no change of the packing fraction found (at most 0.01 to 0.02).
+- `step_hertz` and `step_hertz_mpi` raise `RuntimeError` for what they do not have and dropped without a word: walls made with `add_analytic_wall`
+  (grains fell through; use `add_sdf_wall` or `build_wall_sdf`), external forces and torques, the thermostat, particles that are still growing.
+- After `step_hertz` the properties `num_contacts`, `num_manifolds` and `max_overlap` raise instead of showing numbers of an earlier step;
+  `compute_overlaps()` measures and fills `num_contacts` and `max_overlap`. `diagnostics.profiling_info()` gives `None` for what is not there.
 - **Every bed under gravity changes.** Beds of the impulse solver come to rest (mean speed below 0.001 diameters per time unit at the end
   instead of 0.3 to 3.8; a deep bed can still move for a moment, see below) and are higher and looser than in 1.1.0 (10 layers of spheres
   +11 %, 20 layers +10 %, 60 layers +31 %) and in 1.0.0 (+8 to 9 %), as in a Hertz simulation of the same bed (1.1 % lower at 60 layers).
@@ -455,6 +465,24 @@ The wheel builds against core v1.8.1 (was v1.3.0).
 
 #### Fixed
 
+- **`step_hertz` / `step_hertz_mpi` in calls of 16 steps or fewer never renewed the list of candidate pairs and walls** (since 0.4.0). Grains that
+  were not neighbors in the first step passed through each other and through the floor (360 grains settling: overlap 0.97 of a diameter with calls
+  of 1 or 10 steps, 0.004 with 100). `n` calls of one step now do exactly what one call of `n` steps does.
+- **`step_hertz`: renewing the pair list changed a collision of bodies with a point shell**, by up to 1.6 % of the impact speed for a soft ellipsoid
+  and 3e-4 for a stiff one, depending on `skin_frac`. Now it has no effect, bit for bit, also when the pair changes ranks.
+- **Small grains in SI units.** Limits that were fixed numbers are relative to the grain. Boxes with a side of 2.4 mm or less turned about 1e6
+  times too slowly, tubes below a radius of 1.0 to 1.4 mm the same; `build_particle` gave one axis 70 % of its inverse inertia at a radius of 5 mm, less for
+  smaller ones; the thermostat did nothing below a temperature of 1e-6; overlaps of grains above 2e6 mass units were not removed; `get_sdf_grid` stopped at
+  100 length units, and `export_lammps` lost digits of small positions.
+- **`step`: normals of grid walls** (`add_sdf_wall`, `build_wall_sdf`) are the slope of the interpolated samples. For grains of size 1 near the origin
+  they differ by rounding (at most 0.75 degree); for grains of 10 um they were 21 degrees off on a round wall, and at 10 000 diameters from the
+  origin no wall held.
+- `max_overlap` counts the contacts of sleeping grains with each other and with walls.
+- `step_hertz_mpi`: a body that came to a rank by `rebalance`, `migrate_to_weights` or `rebalance_every` got a left-over force (momentum 2.7 % of the sum of
+  |m v|); masses, materials and shapes set between two calls reached the neighbor ranks late (8 %); `set_scales` between two calls gave NaN.
+- `step_hertz`: walls and larger shapes added after the first call were not seen; springs were lost when the pair list outgrew its buffer or a body migrated
+  twice; a grain near three or four separate SDF walls could miss one of them.
+- `set_wall_velocity`, or adding another wall, dropped the id given with `set_wall_material_id`. Both solvers.
 - **Deep beds no longer fall through themselves.** With gravity on, the velocity solve keeps every pair that touches at the start or at the
   predicted end of a step. 1.1.0 lost loaded pairs, and beds of more than about 30 layers were crushed (60 layers: height 31 instead of 41
   diameters, grains 0.97 diameters inside each other). Law, results, limits and the range of the time step: `dem/docs/deep_beds.md`.
@@ -486,6 +514,9 @@ The wheel builds against core v1.8.1 (was v1.3.0).
 
 #### Known limitations
 
+- Positions are single precision. `step` is good up to about 1000 diameters from the origin. `step_hertz` needs a displacement per step above 1e-6 of the
+  largest coordinate: at the limit a collision is 7 % off, and slower grains stand still.
+- `step_hertz`: the first step of a flat contact is damped too much (0.5 % of the impact speed for a cube landing flat at t_c/530).
 - A deep bed can still move for a moment: it sinks 0.02 to 0.07 diameters, without overlap (60 layers, 25 of 48 runs).
 - Nearly elastic dense flow under gravity loses energy it kept before (restitution 1: -69 % in 3 time units; no difference at 0.9).
 - Grains pass into each other for a moment when the impact speed times the time step exceeds 0.15 diameters. A bed pressed only by external
