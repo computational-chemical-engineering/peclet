@@ -6,6 +6,14 @@ All notable changes to the peclet suite are documented here. The format is based
 
 ## [Unreleased]
 
+### LUMI and the HIP image
+
+- **Release 1.5.0 built from source runs on LUMI-G** (AMD MI250X; one node, small tests): the first run of peclet on AMD GPUs.
+  `tools/hpc/install_lumi.sh` can build on a CPU node (`GPU_CHECK=0`), loads the GPU library of Cray MPICH when Python starts, and runs with
+  the MPI it was built with ([docs/LUMI.md](docs/LUMI.md)).
+- **Known fault: the published `peclet-hip` image of 1.5.0 does not work.** Its flow, dem, voro and pnm modules lack symbols and
+  cannot be loaded. The image build now loads every module and fails if one is broken (`tools/release/check_modules_load.py`).
+
 ### `peclet-voro` 1.0.5
 
 No public Python name is added or removed. `diagnostics.build_report()` has one new key, `degenerate`.

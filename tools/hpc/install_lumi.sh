@@ -1,7 +1,7 @@
 #!/bin/bash
 # ==========================================================================================
-# Site build of a peclet RELEASE on LUMI-G from source — UNTESTED (docs/LUMI.md). Mirrors
-# install_snellius.sh.
+# Site build of a peclet RELEASE on LUMI-G from source (docs/LUMI.md). Mirrors install_snellius.sh.
+# Release 1.5.0 on LUMI/25.09 was built and tested this way on 30 December 2026; LUMI/26.x is untested.
 #
 #   sbatch --account=project_46XXXXXXX tools/hpc/install_lumi.sh v1.5.0
 #   LUMI_STACK=LUMI/25.09 sbatch --account=... tools/hpc/install_lumi.sh v1.5.0   # before Jan 2027
@@ -19,6 +19,8 @@
 # Env: LUMI_STACK  software stack (default LUMI/26.03, the default stack after January 2027)
 #      LUMI_ROCM   rocm module; has a default for the stacks listed below, required for any other
 #      OUT         output directory (default /project/<account>/peclet)
+#      GPU_CHECK   0 = build on a CPU node (no GPU-hours): sbatch -p small --gpus-per-node=0 -c 64 --mem=112G -t 1:00:00
+#                  The import check then needs a GPU job of its own.
 # ==========================================================================================
 #SBATCH --job-name=peclet-install-lumi
 #SBATCH --partition=dev-g
@@ -55,6 +57,8 @@ export MPICH_GPU_SUPPORT_ENABLED=1
 # peclet.core detects GPU-aware MPI only for OpenMPI; with Cray MPICH it must be asked for. 0 = host staging.
 export PECLET_CORE_GPU_AWARE_MPI=\${PECLET_CORE_GPU_AWARE_MPI:-1}
 ${IPC_LEGACY:+export HSA_ENABLE_IPC_MODE_LEGACY=1}
+# Run with the MPI of the build: the loader's default is the system's older Cray MPICH.
+export LD_LIBRARY_PATH="\$CRAY_LD_LIBRARY_PATH:\${LD_LIBRARY_PATH:-}"
 export PECLET_TAR=$OUT/$NAME.tar PECLET_VENV=$VENV
 ENV
 set +u; source "$ENVFILE"; set -u
@@ -93,7 +97,16 @@ PREFIX="$SUITE/extern/install/lumi-hip"
 PYINC=$(python3 -c 'import sysconfig; print(sysconfig.get_config_var("INCLUDEPY"))')
 export CMAKE_PREFIX_PATH="$PREFIX:$ROCM_PATH"
 export CMAKE_ARGS="-DPython_EXECUTABLE=$VENV/bin/python -DPython_INCLUDE_DIR=$PYINC -DMPIEXEC_EXECUTABLE=$(which srun) -DCMAKE_CXX_COMPILER=hipcc"
-wheel() { local d="$1"; shift; echo "== pip wheel $d $*"; pip wheel --no-deps --no-build-isolation -w "$WHEELS" "$@" "$d"; }
+export CMAKE_BUILD_PARALLEL_LEVEL="${SLURM_CPUS_PER_TASK:-16}"
+# The packages do not depend on each other at build time: build them side by side, one log each.
+declare -A PIDS
+wheel() { local d="$1" n; shift; n=$(basename "$d"); [ "$d" = "${CORE_SHELL:-}" ] && n=core-shell
+  pip wheel --no-deps --no-build-isolation -w "$WHEELS" "$@" "$d" > "$WORK/$n.log" 2>&1 & PIDS[$n]=$!; }
+wait_wheels() { local n bad=0
+  for n in "${!PIDS[@]}"; do
+    if wait "${PIDS[$n]}"; then echo "== wheel $n: ok at $(date +%T)"
+    else echo "== wheel $n: FAILED"; tail -40 "$WORK/$n.log"; cp "$WORK/$n.log" "$OUT/$NAME-$n-FAILED.log"; bad=1; fi; done
+  [ $bad = 0 ]; }
 wheel ./morton
 wheel ./geom
 wheel ./core                                                  # -> peclet-halo
@@ -102,16 +115,32 @@ CORE_SHELL=$(mktemp -d)
 cp -r core/packaging core/README.md core/LICENSE "$CORE_SHELL/"
 cp core/packaging/pyproject-core.toml "$CORE_SHELL/pyproject.toml"
 wheel "$CORE_SHELL"                                           # -> peclet-core (pure Python)
-rm -rf "$CORE_SHELL"
 wheel ./flow     --config-settings=cmake.define.PECLET_FLOW_MPI=ON
 wheel ./pnm      --config-settings=cmake.define.PECLET_PNM_MPI=ON
 wheel ./dem      --config-settings=cmake.define.PECLET_DEM_MPI=ON
 wheel ./voro     --config-settings=cmake.define.PECLET_VORO_KOKKOS=ON --config-settings=cmake.define.PECLET_VORO_BUILD_PYTHON=ON --config-settings=cmake.define.PECLET_VORO_MPI=ON
 wheel ./amr
 wheel ./coupling
+wait_wheels
+rm -rf "$CORE_SHELL"
 pip install --no-index --find-links "$WHEELS" peclet-morton peclet-geom peclet-halo peclet-core \
     peclet-flow peclet-pnm peclet-dem peclet-voro peclet-amr peclet-coupling
+# mpi4py calls MPI_Init before a peclet module brings in the GTL library, and Cray MPICH aborts there when GPU support
+# is on. Load it when Python starts.
+echo 'import os, ctypes; os.environ.get("MPICH_GPU_SUPPORT_ENABLED") == "1" and ctypes.CDLL("libmpi_gtl_hsa.so", mode=ctypes.RTLD_GLOBAL)' \
+  > "$(python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')/peclet_gtl.pth"
+# Every compiled module must load with all symbols (needs no GPU). Written out here because older tags lack
+# tools/release/check_modules_load.py.
+python - <<'PY'
+import ctypes, glob, sysconfig
+files = glob.glob(sysconfig.get_path("platlib") + "/peclet/*/_*.so")
+assert files
+for f in files:
+    ctypes.CDLL(f, mode=2)
+print(len(files), "compiled modules load")
+PY
 # Canonical modules only, never peclet.core.*; DeprecationWarning is an error so a stale caller fails here.
+if [ "${GPU_CHECK:-1}" = 1 ]; then
 ROCR_VISIBLE_DEVICES=0 python -W "error:peclet.core:DeprecationWarning" - <<'PY'
 import sys
 import peclet.morton, peclet.geom, peclet.halo, peclet.amr, peclet.coupling
@@ -121,6 +150,7 @@ assert not shell, f"a canonical module imported the retired peclet.core shell: {
 print("flow", f.execution_space, "has_mpi", f.has_mpi, "| dem", d.execution_space, "| voro", v.execution_space, "| pnm", p.execution_space)
 assert f.execution_space == "HIP"
 PY
+else echo "GPU_CHECK=0: the import check was not run"; fi
 
 tar -cf "$OUT/$NAME.tar" -C /tmp "$NAME"
 tar -cf "$OUT/$NAME-wheels.tar" -C "$WORK" wheels

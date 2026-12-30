@@ -1,18 +1,22 @@
 # LUMI port and scaling: state
 
-The position of the work to run peclet on LUMI-G (AMD MI250X). Rewritten in place; not a diary. Last rewrite: 2026-12-23.
+The position of the work to run peclet on LUMI-G (AMD MI250X). Rewritten in place; not a diary. Last rewrite: 2026-12-30.
 The recipe is [LUMI.md](LUMI.md). **This repository is public:** no allocation details, account or project numbers, user
 names or correspondence here. Those are kept in a private file.
 Marks: [LUMI] read on LUMI's pages on 2026-12-22; [inf] inference, not tested.
 
 ## 1. Position and next action
 
-- **LUMI is closed to users** for security repairs since 22/23 December 2026, no reopening date (LUMI service status, 23 December). If it
-  stays closed until the maintenance of 11 January, package A drops out and B comes first.
-- **Nothing has run on AMD hardware.** Scripts and image recipe are ready; all modules compile for `gfx90a` on ROCm 7.2.4.
+- **LUMI is open again since 30 December, and release 1.5.0 built from source runs on it** (`LUMI/25.09`, ROCm 6.4.4, Cray MPICH 9.0.1): G1 and
+  G2 pass on 1 and 8 GCDs of one node ([LUMI.md](LUMI.md) section 5). First run of peclet on AMD hardware.
+- **The published 1.5.0 image is broken:** flow, dem, voro and pnm lack vtable symbols and cannot be imported on any machine; LUMI's MPI
+  libraries also need a newer glibc (2.38) than it has (2.35). The image route of package A ends here. `hip.def` now loads every module
+  at build time (`tools/release/check_modules_load.py`); whether an image of the present recipe passes is not known yet.
+- LUMI is down from 11 to 29 January for its upgrade.
 - **Release 1.5.0 needs too much memory for 384^3 cells on one GCD** (fact 6). Solved after the release: `flow` b1443ea (23 Dec) stores
   the cut-cell data for the cut cells only. The runs at 384^3 need a build of `main` or the next release; with 1.5.0, 320^3 per GCD.
-- Next, with access: package A below. No login and no job without the user's go; who may log in is in the private file.
+- Next: G3 to G6 with the source build before 11 January, as far as time allows; one Containers run for `hip` to see whether the new image passes
+  the load check. No job without the user's go.
 - `Containers` and `Site` are pinned to `ubuntu-24.04` (`3ec1361`): Apptainer 1.3.6 does not install on 26.04.
 
 **Packages, in order.** Each waits for the gates of the one before.
@@ -92,16 +96,16 @@ Before 11 January: 25.03 or 25.09 is LUMI's advice; the preview containers `ccpe
 | File | Now |
 |---|---|
 | `containers/hip.def` | ROCm 7.2.4 on the AI Factory `mpich` layer (pinned tag); MPI with GPU and Slingshot support inside the image; `amr` added |
-| `containers/lumi-run.sh` | Mode `container` (default) uses that MPI. Mode `cray` injects the host Cray MPICH, for images up to 1.5.0; it stops if the host libraries are missing |
+| `containers/lumi-run.sh` | Mode `container` (default) uses that MPI. Mode `cray` injects the host Cray MPICH; no published image works with it |
 | `containers/submit/lumi.slurm` | GPU and core binding, check that the ranks form one MPI job, device buffers on and printed, any script; header has the `scaling_bench.py` command |
 | `tools/hpc/install_lumi.sh` | Stack as a parameter (default `LUMI/26.03`; `LUMI/25.09` for January; 25.03 needs `LUMI_ROCM`), build in `/tmp`, three files kept on `/project` |
-| `docs/LUMI.md`, `docs/containers.md`, `containers/README.md`, `docs/RELEASE.md` section 8 | Billing, partitions, stacks, published images corrected; still "untested on AMD" |
+| `docs/LUMI.md`, `docs/containers.md`, `containers/README.md`, `docs/RELEASE.md` section 8 | Billing, partitions, stacks; results of 30 December; warning about the 1.5.0 image |
 
 Checked on the workstation: all nine modules of current `main` compile and link for gfx90a on ROCm 7.2.4; launcher and the head of the install
-script with stand-ins for the LUMI modules. **Can only be tested on LUMI:** any import or run (no AMD GPU here), MPI in the image (it
-has the Slingshot provider only), the Cray link flags for `hipcc`, `cray-mpich-abi` as the source of `libmpi.so.12`, and `mpi4py`
-with GPU support in the source build (it may need `libmpi_gtl_hsa.so` preloaded, as the launcher does).
-January: the new image does not fit the old driver, so test the published 1.5.0 image in mode `cray`, and the source build on 25.09.
+script with stand-ins for the LUMI modules. Settled on LUMI on 30 December:
+the Cray link flags for `hipcc` work; `mpi4py` needs the GTL library loaded at Python's start, and `LD_LIBRARY_PATH` must name the Cray MPICH of the
+build (both now in `install_lumi.sh`). **Open:** MPI in the new image (it has the Slingshot provider only).
+January: the new image does not fit the old driver; only the source build on 25.09 can be tested.
 
 LUMI AI Factory images: Ubuntu 24.04, ROCm 7.2.4, their own MPICH 5.0.2 and network library, built in layers (rocm, libfabric, mpich,
 then PyTorch). They lie on LUMI under `/appl/local/laifs/containers/` and, all layers, on Docker Hub (`lumiaifactory/lumi-multitorch`). Whether the HSA setting matters with their MPICH is unknown.
@@ -111,8 +115,8 @@ then PyTorch). They lie on LUMI under `/appl/local/laifs/containers/` and, all l
 | Gate | Pass criterion | Result |
 |---|---|---|
 | G0 HIP compile of the chosen version on ROCm 7 | all modules link; import works | links: PASS 22 Dec, on the workstation and as a full image in GitHub run 51085178685 (not published); import needs LUMI |
-| G1 Install, each route | `execution_space` = HIP, `has_mpi` true, log shows device buffers when asked for | open |
-| G2 Small sphere array, 1 and 8 GCDs | identical printed permeability (as in the Snellius smoke test); DEM particle count unchanged | open |
+| G1 Install, each route | `execution_space` = HIP, `has_mpi` true, log shows device buffers when asked for | source build 1.5.0 on 25.09: **PASS** 30 Dec. 1.5.0 image: **MISS**, modules do not load |
+| G2 Small sphere array, 1 and 8 GCDs | identical printed permeability (as in the Snellius smoke test); DEM particle count unchanged | source build 1.5.0: **PASS** 30 Dec, k = 5.845422163491 on 1 and 8 GCDs, device buffers and host staging; 4,096 spheres kept (test without gravity). Image: MISS (G1) |
 | G3 Bed of 1,043 spheres, 384^3 | mean velocity within 1e-10 relative of the reference of the same version and step count, for all rank counts; steady k/R^2 = 0.01712242 | open |
 | G4 Memory, 384^3 on one GCD | peak at most 58 GB of 64 GB; else 320^3 for all runs | 1.5.0: MISS (90 GB or more, extrapolated); with `flow` b1443ea 49 GB (extrapolated); LUMI run open |
 | G5 Step time, one GCD, bed | at most 5.5 s (expected 3.7 s; H100 1.84 s). Above it: tune before scaling | open |

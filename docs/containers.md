@@ -36,10 +36,10 @@ apptainer pull oras://ghcr.io/computational-chemical-engineering/peclet-hip:gfx9
 apptainer pull oras://ghcr.io/computational-chemical-engineering/peclet-cuda:X.Y.Z-sm90
 ```
 
-!!! warning "LUMI / HIP image — untested on hardware"
-    The `peclet-cpu` and `peclet-cuda` images are built, published and run in practice. The **HIP** image
-    builds in CI and is published since 0.7.0, but has **not run on an AMD GPU**. Treat it as a candidate,
-    not a validated product; see [LUMI](LUMI.md).
+!!! warning "LUMI / HIP image — do not use release 1.5.0"
+    The `peclet-cpu` and `peclet-cuda` images are built, published and run in practice. The **HIP** image of
+    release 1.5.0 is **broken**: its flow, dem, voro and pnm modules cannot be loaded (found on LUMI, 30 December
+    2026; older images were not checked). On LUMI, build from source: that works, see [LUMI](LUMI.md).
 
 | Image | Backend | For |
 |---|---|---|

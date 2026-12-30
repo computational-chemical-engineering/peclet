@@ -66,6 +66,9 @@ From: docker.io/lumiaifactory/lumi-multitorch:mpich-u24r72f21m50t213-20261203_15
     $PIP /opt/peclet/morton
     $PIP /opt/peclet/geom     # analytic-SDF scene authoring (host-only: no Kokkos, no MPI)
 
+    # A module with missing symbols links and installs, but cannot be imported: fail the build here.
+    python3 /opt/peclet/tools/release/check_modules_load.py
+
 %environment
     export PATH=/opt/rocm/bin:$PATH
     # peclet.core detects GPU-aware MPI only for OpenMPI, so ask for it here. 0 = host staging.

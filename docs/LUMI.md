@@ -1,9 +1,9 @@
-# Running peclet on LUMI (CSC / EuroHPC) — UNTESTED
+# Running peclet on LUMI (CSC / EuroHPC)
 
-> **Status: no peclet build has ever RUN on LUMI or on any AMD GPU.** The HIP container images build
-> in CI and are published since 0.7.0. This page is the recipe we intend to validate; it follows the
-> LUMI documentation as read on 2026-12-22, not a run. Treat versions and paths as hypotheses until
-> §5 is filled in.
+> **Status, 30 December 2026.** Release 1.5.0 built from source on `LUMI/25.09` runs on LUMI-G: small flow and particle
+> tests pass on 1 and 8 GCDs of one node (§5). Not tested: more than one node, large cases, the software after the January 2027
+> upgrade. **Do not use the `peclet-hip` image of release 1.5.0:** its flow, dem, voro and pnm modules cannot be loaded
+> (§3).
 
 ## Coordinates
 
@@ -68,8 +68,13 @@ Differences from Snellius that the script encodes:
 - Under `Kokkos_ENABLE_HIP` every module sets `CXX_VISIBILITY_PRESET default` (the fix of §4). Virtual
   wrapper classes in binding TUs must live in named namespaces.
 
-To check on the first day: that Python's `mpi4py` starts with GPU support on. It calls `MPI_Init` before a
-peclet module brings in the GTL library; if it aborts, preload `libmpi_gtl_hsa.so` as `lumi-run.sh` does.
+- **The GTL library must be loaded when Python starts.** `mpi4py` calls `MPI_Init` before a peclet module brings that library
+  in, and Cray MPICH then aborts ("GTL library is not linked"). The script puts a `.pth` file in the environment that loads it.
+- **`LD_LIBRARY_PATH` must start with `$CRAY_LD_LIBRARY_PATH`**, else the system's older Cray MPICH (8.1.32) is used at
+  run time instead of the 9.0.1 of the build. The `.env` file sets it.
+
+The build needs no GPU: `GPU_CHECK=0 LUMI_STACK=LUMI/25.09 sbatch --account=... -p small --gpus-per-node=0 -c 64 --mem=112G
+-t 1:00:00 tools/hpc/install_lumi.sh v1.5.0` took 9 minutes, about 10 core-hours.
 
 ## 3. Running with the container
 
@@ -84,7 +89,13 @@ and then runs `SCRIPT`. `containers/lumi-run.sh` starts one container per rank. 
 | `PECLET_LUMI_MPI` | MPI | For |
 |---|---|---|
 | `container` (default) | MPICH 5 with HIP support and the Slingshot library, inside the image | images built from the present `containers/hip.def` (ROCm 7.2.4, based on the LUMI AI Factory `mpich` layer) |
-| `cray` (with `STACK=LUMI/<yy.mm>`) | host Cray-MPICH injected over the image's `libmpi.so.12` | images up to 1.5.0 (ROCm 6.2.4, Ubuntu MPICH without Slingshot support) |
+| `cray` (with `STACK=LUMI/<yy.mm>`) | host Cray-MPICH injected over the image's `libmpi.so.12` | no published image: see below |
+
+**The 1.5.0 image does not work on LUMI** (tested 30 December 2026). Its flow, dem, voro and pnm modules lack vtable symbols, so
+they cannot be imported on any machine; the image build did not notice, because it never loaded them. The published 1.5.0 source
+built with ROCm 6.4.4 has no such fault. In addition LUMI's Cray MPICH 9.0.1, `libcxi` and `libfabric` need glibc 2.38 and the image has
+2.35. `containers/hip.def` now runs `tools/release/check_modules_load.py`, which fails the build in such a case. Older
+images have not been checked.
 
 **Scaling numbers** come from `scaling_bench.py` in `peclet-examples/benchmarks/release-1.1.0-scaling`, the driver
 of the published Snellius record; the header of `lumi.slurm` has the command. `benchmarks/profile_mpi_flow.py` is a
@@ -121,4 +132,13 @@ source build, so this blocks the pip route too. Experiments are ordered in
 3. One gallery page (`zick-homsy`) reproduced.
 4. The same smoke test through a published `peclet-hip` image.
 
-Until then, release notes say: *LUMI/HIP — recipe and container image provided, untested on AMD hardware.*
+**Result, 30 December 2026**, release 1.5.0 from source, `LUMI/25.09`, ROCm 6.4.4, Cray MPICH 9.0.1, one `dev-g` node:
+
+| Test | 1 GCD | 8 GCDs, device buffers | 8 GCDs, host staging |
+|---|---|---|---|
+| Point 1: all modules load, `HIP`, MPI | pass | pass | |
+| Permeability, 32³ sphere array (reference 5.845422163491) | 5.845422163491 | 5.845422163491 | 5.845422163491 |
+| 4,096 colliding spheres, no gravity, 1,000 steps | none lost | none lost | |
+
+The permeability differs from the reference by 1.8e-14 relative. Points 1 and 2 are met; 3 is open; 4 failed for the 1.5.0 image (§3). These
+cases are far too small for timings.

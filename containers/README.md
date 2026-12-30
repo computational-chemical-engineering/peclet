@@ -19,7 +19,7 @@ version tags and publishes them to the GitHub Container Registry. Pull on a logi
 ```bash
 apptainer pull oras://ghcr.io/computational-chemical-engineering/peclet-cpu:latest
 apptainer pull oras://ghcr.io/computational-chemical-engineering/peclet-cuda:sm80   # Snellius A100
-apptainer pull oras://ghcr.io/computational-chemical-engineering/peclet-hip:gfx90a  # LUMI MI250X
+apptainer pull oras://ghcr.io/computational-chemical-engineering/peclet-hip:gfx90a  # LUMI MI250X: 1.5.0 does not work, see docs/LUMI.md
 ```
 
 Or build them yourself from the `.def` files below.
