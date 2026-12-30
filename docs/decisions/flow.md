@@ -5414,3 +5414,14 @@ Do not reverse an entry here without recording a new decision that supersedes it
 - status: open for a later attempt
 - rejected: making the coarse rows dominant (diagonal = rho/dt + sum of the off-diagonals): 10 of 24 cases miss instead of 5
 - why: sphere 0.216 misses the limit of 20 cycles in 5 of 12 cases; the cause is not known. With a solid and domain boundaries advection is always implicit, so such flows with advection keep the existing solver
+
+### A closed domain face is not body surface
+- area: flow (moving geometry, cut-cell projection)
+- source: flow `e55310d`; `src/body_wall_area.hpp`; bubble_column_perf/organize/evidence/movwall
+- decided: 2026-12-30 (Desk card `vof-moving-walls-land`)
+- status: settled
+- decision: the wall area of the bodies in a cell uses the openness the geometry gives a domain face; `closeDomainFaces()` keeps that value when it closes the face for the pressure system.
+  The wall flux of the projection, the traction and the two area diagnostics take the area from `BodyWallArea`.
+- rejected: refusing the traction between domain walls (the flow itself was wrong, the force only showed it); differencing the closed openness (a closed box then has a flux of 1.0 U A).
+- limit: a closed wall that cuts a body moving into it: the fluid volume changes, a uniform divergence stays; the cut area measured 1.8 times too large.
+- guard: ctests `moving_body_domain_walls`, `moving_body_domain_walls_np2`

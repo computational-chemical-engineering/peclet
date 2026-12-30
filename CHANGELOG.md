@@ -267,6 +267,11 @@ The wheel builds against core v1.8.1 (was v1.3.0).
 
 #### Fixed
 
+- **Fix (moving bodies between domain walls):** a moving scene instance in a box with closed domain faces (`set_domain_bc(..., "wall")`, free slip, or a face velocity along the wall)
+  made these faces move fluid at the speed of the nearest body. In a closed box the flux through every plane was 1.0 U times the cross section where it must be zero, so the **whole flow
+  was wrong**, on both grids, also in the released 1.4.0. **Results change** for these runs; without a moving body the flow does not change. The traction
+  (`diagnostics.hydro_force_torque_traction()`) counted the domain walls as body surface for fixed bodies too, and changes there. Sphere moving in a closed box: traction within
+  0.3 % of the same box made as a body in the scene, which is also the workaround for older versions. ctest `moving_body_domain_walls`, also np 2 (flow e55310d).
 - **Fix (implicit drag in cut cells; results change with drag AND an immersed solid):** the drag coefficient of
   `enable_drag()` was added to the momentum row of a cut cell without the row's cut-cell scale D, so it acted as
   beta/D (five times too strong at 0.17 cell from a flat wall). Results with drag AND cut cells change; without
