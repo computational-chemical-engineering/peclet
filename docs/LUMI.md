@@ -1,10 +1,9 @@
 # Running peclet on LUMI (CSC / EuroHPC)
 
-> **Status, 30 December 2026.** Release 1.5.0 built from source on `LUMI/25.09` runs on LUMI-G: small flow and particle
-> tests pass on 1 and 8 GCDs of one node, and a packed bed of 57 million cells gives the published velocity and permeability (§5).
-> Not tested: more than one node, particles under gravity, the software after the January 2027
-> upgrade. **Do not use the `peclet-hip` image of release 1.5.0:** its flow, dem, voro and pnm modules cannot be loaded
-> (§3).
+> **Status, 31 December 2026.** Release 1.5.0 runs on LUMI-G, built from source on `LUMI/25.09` and from the container
+> `peclet-hip:1.5.0-rocm6.4-gfx90a`, on one and two nodes. Both give the published results for a packed bed of 57 million cells,
+> at the same speed (§5). Not tested: more than two nodes, particles under gravity, the software after the January 2027
+> upgrade. **Do not use the image `1.5.0-gfx90a`:** its flow, dem, voro and pnm modules cannot be loaded.
 
 ## Coordinates
 
@@ -34,8 +33,8 @@ The programming environments 23.09 and 24.03 are removed, so `LUMI/24.03` recipe
 | `LUMI/26.03` | `rocm/7.0.3` | default afterwards |
 | `LUMI/26.04` | `rocm/7.2.4` (system) | GPU codes with MPI need `HSA_ENABLE_IPC_MODE_LEGACY=1` |
 
-A ROCm driver supports only a range of user-space ROCm versions, which matters for containers: an image on
-ROCm 7.2.4 fits the driver after the upgrade, one on ROCm 6.2.4 (peclet images up to 1.5.0) the one before it.
+A ROCm driver supports only a range of user-space ROCm versions, which matters for containers: the image
+`1.5.0-rocm6.4-gfx90a` fits the driver before the upgrade. After it an image on ROCm 7.2 is needed (§3).
 
 **GPU-aware MPI must be asked for.** `peclet.core` detects it only for OpenMPI. On LUMI the halo exchange is
 staged through the host, without a message, unless `PECLET_CORE_GPU_AWARE_MPI=1` is set; the scripts below set
@@ -80,23 +79,37 @@ The build needs no GPU: `GPU_CHECK=0 LUMI_STACK=LUMI/25.09 sbatch --account=... 
 ## 3. Running with the container
 
 ```bash
-sbatch --account=project_46XXXXXXX containers/submit/lumi.slurm      # smoke test, one dev-g node
+cd /project/project_46XXXXXXX/$USER                       # not in the home directory: the image is 5.4 GB
+git clone --depth 1 https://github.com/computational-chemical-engineering/peclet.git && cd peclet
+export SINGULARITY_CACHEDIR=/tmp/$USER
+singularity pull peclet-hip.sif oras://ghcr.io/computational-chemical-engineering/peclet-hip:1.5.0-rocm6.4-gfx90a
+SIF=$PWD/peclet-hip.sif sbatch --account=project_46XXXXXXX containers/submit/lumi.slurm                     # smoke test, one dev-g node
+SIF=$PWD/peclet-hip.sif SCRIPT=my_run.py sbatch --account=project_46XXXXXXX containers/submit/lumi.slurm    # your own script
 ```
 
 [`containers/submit/lumi.slurm`](https://github.com/computational-chemical-engineering/peclet/blob/main/containers/submit/lumi.slurm)
 sets one GCD per rank and LUMI's documented GCD-to-core masks, stops when the ranks do not form one MPI job,
-and then runs `SCRIPT`. `containers/lumi-run.sh` starts one container per rank. It has two MPI modes:
+and then runs `SCRIPT`. `containers/lumi-run.sh` starts one container per rank and needs no modules. It has two MPI modes:
 
-| `PECLET_LUMI_MPI` | MPI | For |
+| `PECLET_LUMI_MPI` | MPI | Bed of §5, 8 / 16 GCDs |
 |---|---|---|
-| `container` (default) | MPICH 5 with HIP support and the Slingshot library, inside the image | images built from the present `containers/hip.def` (ROCm 7.2.4, based on the LUMI AI Factory `mpich` layer) |
-| `cray` (with `STACK=LUMI/<yy.mm>`) | host Cray-MPICH injected over the image's `libmpi.so.12` | no published image: see below |
+| `cray` (default) | LUMI's Cray MPICH (its MPICH-compatible build, newest installed version) in place of the image's `libmpi.so.12` | 0.70 s / 0.50 s per step |
+| `container` (with `srun --mpi=pmi2`) | the MPICH 4.3.2 in the image | 0.79 s / 0.67 s per step |
 
-**The 1.5.0 image does not work on LUMI** (tested 30 December 2026). Its flow, dem, voro and pnm modules lack vtable symbols, so
-they cannot be imported on any machine; the image build did not notice, because it never loaded them. The published 1.5.0 source
-built with ROCm 6.4.4 has no such fault. In addition LUMI's Cray MPICH 9.0.1, `libcxi` and `libfabric` need glibc 2.38 and the image has
-2.35. `containers/hip.def` now runs `tools/release/check_modules_load.py`, which fails the build in such a case. Older
-images have not been checked.
+Both give the same results. The MPICH in the image is slow for small messages between GPUs: 13 to 15 µs for up to 64 kB on one node,
+against 0.4 to 0.8 µs (up to 512 bytes) with Cray MPICH. Changing its settings for direct GPU copies made no difference.
+
+**This image is release 1.5.0 and has the known faults of that release:** in `dem`, deep beds under gravity are compressed too much; in `flow`,
+an axis of 1 or 2 periodic cells gives wrong results on one process.
+
+**What changes after the January 2027 upgrade.** Only the base image: the `From:` line of `containers/hip.def` (both lines are given
+there). ROCm 7.2.4 fits the new driver. To be tested then: the new Cray MPICH with that image (its GPU transport library must have
+the same major ROCm version), and whether `HSA_ENABLE_IPC_MODE_LEGACY=1` is needed.
+
+**The image `1.5.0-gfx90a` does not work** (tested 30 December 2026). Its flow, dem, voro and pnm modules lack vtable symbols, so
+they cannot be imported on any machine; the image build did not notice, because it never loaded them. LUMI's Cray MPICH 9.0.1, `libcxi`
+and `libfabric` also need glibc 2.38 and that image has 2.35. `containers/hip.def` now runs `tools/release/check_modules_load.py`,
+which fails the build in such a case. Older images have not been checked.
 
 **Scaling numbers** come from `scaling_bench.py` in `peclet-examples/benchmarks/release-1.1.0-scaling`, the driver
 of the published Snellius record; the header of `lumi.slurm` has the command. `benchmarks/profile_mpi_flow.py` is a
@@ -123,7 +136,7 @@ published since 0.7.0. The on-hardware validation of §5 is what remains.
 Original diagnosis: nanobind marks the module target `CXX_VISIBILITY_PRESET hidden`; under hipcc the host-side objects
 reference these template vtables as hidden while no object defines them. The same link happens in a
 source build, so this blocks the pip route too. Experiments are ordered in
-[RELEASE.md §8](RELEASE.md#8-phase-g-lumi-package-untested).
+[RELEASE.md §8](RELEASE.md#8-phase-g-lumi-package).
 
 ## 5. What "validated on LUMI" will mean
 
@@ -141,7 +154,7 @@ source build, so this blocks the pip route too. Experiments are ordered in
 | Permeability, 32³ sphere array (reference 5.845422163491) | 5.845422163491 | 5.845422163491 | 5.845422163491 |
 | 4,096 colliding spheres, no gravity, 1,000 steps | none lost | none lost | |
 
-The permeability differs from the reference by 1.8e-14 relative. Points 1 to 3 are met (3: see below); 4 failed for the 1.5.0 image (§3). These
+The permeability differs from the reference by 1.8e-14 relative. Points 1 to 3 are met (3: see below); 4 failed for the image `1.5.0-gfx90a` and is met by `1.5.0-rocm6.4-gfx90a`. These
 cases are far too small for timings.
 
 **Packed bed, 30 December 2026.** 1,043 spheres, 384³ = 56.6 million cells, periodic, 3 + 10 time steps with `scaling_bench.py`, device MPI
@@ -166,3 +179,19 @@ both built from source. Median time of 10 steps, one run each:
   with both versions.
 - A first steady-state run was cancelled after 6 minutes: its stopping tolerance had been set to 1e-8 instead of the 1e-5 of the record. A first attempt
   on 2 and 4 GCDs did not start, because of a wrong CPU mask in the job script. Both were repeated.
+
+**Container against source build, 31 December 2026.** The published file `1.5.0-rocm6.4-gfx90a` (mode `cray`) and the source build of
+release 1.5.0, in one job on two `dev-g` nodes. Same bed, 384³, median of three runs each:
+
+| GCDs | Container | Source build |
+|---|---|---|
+| 8 (one node) | 0.699 s per step | 0.701 s per step |
+| 16 (two nodes) | 0.502 s per step | 0.502 s per step |
+
+- The mean velocity is 1.638890208586e-4 in all twelve runs.
+- The other tests in the container pass: all modules load and use the GPU on 1, 8 and 16 GCDs; 4,096 spheres kept on 1 and 8; the nine drag factors of
+  `zick-homsy`.
+- **Permeability of the 32³ sphere array with strict solver tolerances** (momentum 1e-12, pressure 1e-13): 5.845422163083 on 1 and 8 GCDs,
+  5.845422163072 on 16; the CPU gives 5.845422163072, so the largest difference is 1.9e-12. With the loose settings of the first test (80
+  momentum sweeps) 16 ranks differed by 3.0e-8 from 1 and 8, on the CPU as on LUMI. That is where the momentum solver stops, not an error, but a
+  test that compares rank counts needs strict tolerances.

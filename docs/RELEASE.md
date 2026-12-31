@@ -21,7 +21,7 @@ those releases, the workflows in each repo, and the traps they hit.
 | **CUDA wheels** `peclet-flow-cu13`, `peclet-pnm-cu13`, `peclet-dem-cu13`, `peclet-voro-cu13` | PyPI | `cuda-wheel` job in the same `release.yml` (manylinux container + CUDA 13 toolkit, Kokkos-CUDA static, `nvidia-cuda-runtime` dependency wheel, rpath; **one job per interpreter**, cp310–cp314 — the same list as the CPU wheels, [RELEASE_PREP 1.0–1.1 §11.6](archive/RELEASE_PREP_1.0-1.1.md)) | works; all four published at 1.0.1 |
 | **Containers** `peclet-cpu`, `peclet-cuda:*-sm80/-sm90`, `peclet-hip:*-gfx90a` | GHCR (`oras://ghcr.io/computational-chemical-engineering/...`) | umbrella `.github/workflows/containers.yml` on a `v*` tag or dispatch | cpu + cuda publish; hip builds since 2026-09-04 (failed on every tag 0.3.0–0.6.0, §8) |
 | **Snellius package** | `/projects/0/prjs1022/peclet` (install script + wheelhouse) and the GHCR CUDA image | `tools/hpc/install_snellius.sh` run from the release tag (§7) | script validated for flow; family-wide script is new |
-| **LUMI package** | HIP container + `tools/hpc/install_lumi.sh` | §8 | source build of 1.5.0 runs on LUMI (30 Dec 2026, one node); the published 1.5.0 image does not load, the next one must pass `check_modules_load.py` |
+| **LUMI package** | HIP container + `tools/hpc/install_lumi.sh` | §8 | source build and image `1.5.0-rocm6.4-gfx90a` run on LUMI (31 Dec 2026, one and two nodes); `1.5.0-gfx90a` does not load. An image build must pass `check_modules_load.py` |
 | **GitHub Releases** (one per repo + umbrella) → **Zenodo version DOIs** | GitHub / Zenodo | `gh release create` (Zenodo webhook mints the DOI) | works |
 | **Docs**: umbrella MkDocs site, per-repo Doxygen, Python API pages | GitHub Pages | `site.yml` (umbrella, on push to main touching docs/), `docs.yml` per repo; `tools/gen_python_api.py` generates `docs/python/*.md` at build time, inside the released `peclet-cpu` image | works; `containers.yml` re-runs the site after a release (§5.1); the site pages carry no version literals (§5.2) |
 | **Example gallery** | `peclet-examples` Pages | authors re-execute and commit `_freeze/`; CI renders only | works; re-execution is manual and slow (§10) |
@@ -434,10 +434,11 @@ with a capital P, `-DMPIEXEC_EXECUTABLE=$(which mpirun)`, `FRESH=1` when the CUD
 
 ---
 
-## 8. Phase G — LUMI package (untested)
+## 8. Phase G — LUMI package
 
-State: `peclet-hip:<version>-gfx90a` images are built and published with every release since 0.7.0; **none has run
-on AMD hardware.** Recipe, scripts and the validation list: [LUMI.md](LUMI.md).
+State: `peclet-hip:<version>-gfx90a` images are built and published with every release since 0.7.0.
+**`1.5.0-gfx90a` cannot be loaded, older ones were never run;** `1.5.0-rocm6.4-gfx90a` (branch `hip-image-1.5.0`) is the first that was
+tested on LUMI. Test an image there before the release notes recommend it. Recipe, scripts and the validation list: [LUMI.md](LUMI.md).
 
 History, for new binding code. Every release run from 0.3.0 to 0.6.0 failed at link time with
 

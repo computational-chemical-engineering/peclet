@@ -1,6 +1,6 @@
 # LUMI port and scaling: state
 
-The position of the work to run peclet on LUMI-G (AMD MI250X). Rewritten in place; not a diary. Last rewrite: 2026-12-30.
+The position of the work to run peclet on LUMI-G (AMD MI250X). Rewritten in place; not a diary. Last rewrite: 2026-12-31.
 The recipe is [LUMI.md](LUMI.md). **This repository is public:** no allocation details, account or project numbers, user
 names or correspondence here. Those are kept in a private file.
 Marks: [LUMI] read on LUMI's pages on 2026-12-22; [inf] inference, not tested.
@@ -9,15 +9,15 @@ Marks: [LUMI] read on LUMI's pages on 2026-12-22; [inf] inference, not tested.
 
 - **LUMI is open again since 30 December, and release 1.5.0 built from source runs on it** (`LUMI/25.09`, ROCm 6.4.4, Cray MPICH 9.0.1): G1 and
   G2 pass on 1 and 8 GCDs of one node ([LUMI.md](LUMI.md) section 5). First run of peclet on AMD hardware.
-- **The published 1.5.0 image is broken:** flow, dem, voro and pnm lack vtable symbols and cannot be imported on any machine; LUMI's MPI
-  libraries also need a newer glibc (2.38) than it has (2.35). The image route of package A ends here. `hip.def` now loads every module
-  at build time (`tools/release/check_modules_load.py`); whether an image of the present recipe passes is not known yet.
+- **The container works:** `peclet-hip:1.5.0-rocm6.4-gfx90a` (published 31 December, branch `hip-image-1.5.0`; the moving tag `gfx90a` points
+  to it) passes all tests on one and two nodes, at the speed of the source build. It fits LUMI until the upgrade. The image `1.5.0-gfx90a` cannot
+  be loaded and stays online with a warning.
 - LUMI is down from 11 to 29 January for its upgrade.
 - **The packed bed at 384^3 passes G3, G4 (with `main`) and G5 on 1 to 8 GCDs, and Zick and Homsy is reproduced** (30 December; numbers in
   [LUMI.md](LUMI.md) section 5). Release 1.5.0 and `main` 50cdc02 were both run; each number there names its version.
 - **Release 1.5.0 needs too much memory for 384^3 cells on one GCD** (fact 6). Solved after the release: `flow` b1443ea (23 Dec) stores
   the cut-cell data for the cut cells only. The runs at 384^3 need a build of `main` or the next release; with 1.5.0, 320^3 per GCD.
-- Next: an image that fits LUMI's present software, and its smoke test (rest of G6). No job without the user's go.
+- Next, after the upgrade: package B, source build and an image on ROCm 7.2 of the newest release. No job without the user's go.
 - `Containers` and `Site` are pinned to `ubuntu-24.04` (`3ec1361`): Apptainer 1.3.6 does not install on 26.04.
 
 **Packages, in order.** Each waits for the gates of the one before.
@@ -98,17 +98,17 @@ Before 11 January: 25.03 or 25.09 is LUMI's advice; the preview containers `ccpe
 
 | File | Now |
 |---|---|
-| `containers/hip.def` | ROCm 7.2.4 on the AI Factory `mpich` layer (pinned tag); MPI with GPU and Slingshot support inside the image; `amr` added |
-| `containers/lumi-run.sh` | Mode `container` (default) uses that MPI. Mode `cray` injects the host Cray MPICH; no published image works with it |
+| `containers/hip.def` | AI Factory `mpich` layer (pinned tag): ROCm 7.2.4 on `main`, ROCm 6.4.4 for the image of 31 December; MPI with GPU and Slingshot support inside the image; `amr` added |
+| `containers/lumi-run.sh` | Mode `cray` (default) puts the host's Cray MPICH in the place of the image's; mode `container` uses the image's own, which is slower |
 | `containers/submit/lumi.slurm` | GPU and core binding, check that the ranks form one MPI job, device buffers on and printed, any script; header has the `scaling_bench.py` command |
 | `tools/hpc/install_lumi.sh` | Stack as a parameter (default `LUMI/26.03`; `LUMI/25.09` for January; 25.03 needs `LUMI_ROCM`), build in `/tmp`, three files kept on `/project` |
-| `docs/LUMI.md`, `docs/containers.md`, `containers/README.md`, `docs/RELEASE.md` section 8 | Billing, partitions, stacks; results of 30 December; warning about the 1.5.0 image |
+| `docs/LUMI.md`, `docs/containers.md`, `containers/README.md`, `docs/RELEASE.md` section 8 | Billing, partitions, stacks; results of 30 December; container instructions, warning about `1.5.0-gfx90a` |
 
 Checked on the workstation: all nine modules of current `main` compile and link for gfx90a on ROCm 7.2.4; launcher and the head of the install
 script with stand-ins for the LUMI modules. Settled on LUMI on 30 December:
 the Cray link flags for `hipcc` work; `mpi4py` needs the GTL library loaded at Python's start, and `LD_LIBRARY_PATH` must name the Cray MPICH of the
-build (both now in `install_lumi.sh`). **Open:** MPI in the new image (it has the Slingshot provider only).
-January: the new image does not fit the old driver; only the source build on 25.09 can be tested.
+build (both now in `install_lumi.sh`). **Open:** the image on ROCm 7.2.4 with the Cray MPICH of the
+upgraded system.
 
 LUMI AI Factory images: Ubuntu 24.04, ROCm 7.2.4, their own MPICH 5.0.2 and network library, built in layers (rocm, libfabric, mpich,
 then PyTorch). They lie on LUMI under `/appl/local/laifs/containers/` and, all layers, on Docker Hub (`lumiaifactory/lumi-multitorch`). Whether the HSA setting matters with their MPICH is unknown.
@@ -118,17 +118,17 @@ then PyTorch). They lie on LUMI under `/appl/local/laifs/containers/` and, all l
 | Gate | Pass criterion | Result |
 |---|---|---|
 | G0 HIP compile of the chosen version on ROCm 7 | all modules link; import works | links: PASS 22 Dec, on the workstation and as a full image in GitHub run 51085178685 (not published); import needs LUMI |
-| G1 Install, each route | `execution_space` = HIP, `has_mpi` true, log shows device buffers when asked for | source build 1.5.0 on 25.09: **PASS** 30 Dec. 1.5.0 image: **MISS**, modules do not load |
-| G2 Small sphere array, 1 and 8 GCDs | identical printed permeability (as in the Snellius smoke test); DEM particle count unchanged | source build 1.5.0: **PASS** 30 Dec, k = 5.845422163491 on 1 and 8 GCDs, device buffers and host staging; 4,096 spheres kept (test without gravity). Image: MISS (G1) |
+| G1 Install, each route | `execution_space` = HIP, `has_mpi` true, log shows device buffers when asked for | source build 1.5.0 on 25.09: **PASS** 30 Dec. Image `1.5.0-gfx90a`: **MISS**, modules do not load; `1.5.0-rocm6.4-gfx90a`: **PASS** 31 Dec |
+| G2 Small sphere array, 1 and 8 GCDs | identical printed permeability (as in the Snellius smoke test); DEM particle count unchanged | source build 1.5.0: **PASS** 30 Dec, k = 5.845422163491 on 1 and 8 GCDs, device buffers and host staging; 4,096 spheres kept (test without gravity). Image `1.5.0-rocm6.4-gfx90a`: **PASS** 31 Dec, also on 16 GCDs, with strict solver tolerances (limit 1e-10, set 31 Dec after a miss of 3.0e-8 on 16 ranks with the loose ones; [LUMI.md](LUMI.md) section 5) |
 | G3 Bed of 1,043 spheres, 384^3 | mean velocity within 1e-10 relative of the reference of the same version and step count, for all rank counts; steady k/R^2 = 0.01712242 | **PASS** 30 Dec, 1.5.0 on 2, 4, 8 GCDs and `main` 50cdc02 on 1, 2, 4, 8: 2e-15 from the CPU run of the same `flow`; steady value reproduced (1.5.0, 8 GCDs) |
 | G4 Memory, 384^3 on one GCD | peak at most 58 GB of 64 GB; else 320^3 for all runs | 1.5.0: MISS (90 GB or more, extrapolated). `main` 50cdc02: **PASS** 30 Dec, 46.2 GiB = 49.6 GB |
 | G5 Step time, one GCD, bed | at most 5.5 s (expected 3.7 s; H100 1.84 s with release 1.1.0). Above it: tune before scaling | **PASS** 30 Dec, 3.56 s with `main` 50cdc02 |
-| G6 Zick and Homsy case; same smoke test in the container | gallery reference reproduced to its stated tolerance; container result equal to the source build | Zick and Homsy: **PASS** 30 Dec, nine values, both versions. Container: open |
+| G6 Zick and Homsy case; same smoke test in the container | gallery reference reproduced to its stated tolerance; container result equal to the source build | Zick and Homsy: **PASS** 30 Dec, nine values, both versions. Container: **PASS** 31 Dec |
 | G7 Halo benchmark, all layouts of 2, 4, 8 GCDs and 2 nodes | no layout slower than 2 times host staging; otherwise host staging for that case, stated in every table | open |
 | G8 Weak scaling up to 4 nodes (32 GCDs) | weak efficiency at least 50 % (Snellius: 64 % bed, 73 % Taylor-Green); pressure iterations 29.7 +/- 1, at most 33 | open. `main` 50cdc02 already needs 28.6 on one node, 0.1 below this band, which was set for 1.5.0: set the band for the chosen version before the series |
 | G9 First rung above 2^31 cells (8 nodes, 64 GCDs) | G3 velocity check and G8 iterations hold | open |
 | G10 Before 256 nodes | G3 check holds at 128 nodes; budget left for both runs and one repeat; the user's go | open |
-| G11 Image against source build, same version, bed and Taylor-Green, 1 GCD, 1 node, 4 nodes, 3 repetitions | image at most 3 % slower per step, at every size. Otherwise: find the cause (MPI, ROCm, compiler flags), try the host's MPI in the image; if it stays slower, `build` becomes the advised route for large runs and the instructions give the difference | open |
+| G11 Image against source build, same version, bed and Taylor-Green, 1 GCD, 1 node, 4 nodes, 3 repetitions | image at most 3 % slower per step, at every size. Otherwise: find the cause (MPI, ROCm, compiler flags), try the host's MPI in the image; if it stays slower, `build` becomes the advised route for large runs and the instructions give the difference | bed on 1 and 2 nodes: **PASS** 31 Dec, within 1 % (with the image's own MPICH 12 % and 34 % slower); one GCD: earlier build of the image, 2 % faster. Taylor-Green and 4 nodes: open |
 | G12 Package, tried by someone who does not know peclet, with their own project | `check` passes within 30 minutes of own time, using the instructions page only | open |
 
 Between AMD and other hardware, compare with tolerances, never bit for bit.
@@ -139,8 +139,8 @@ Reference to beat: the current H100 record is release 1.1.0. A fair comparison n
 
 - Source build on `LUMI/26.03` (ROCm 7.0.3, no workaround) rather than 26.04; the image on ROCm 7.2.4 from the AI Factory layer rather
   than our own base with injected Cray MPICH. Package B tests both.
-- Package A uses release 1.5.0, the last version published for HIP. **Open (user):** which version to freeze for the benchmarks, and a
-  new H100 reference with it.
+- Package A uses release 1.5.0, the last version published for HIP. Decided 30 December: the scaling benchmarks on LUMI and
+  Snellius use one version, the next family release (or a later one if it brings more), and the H100 series is repeated with it.
 - Unknown: which container ROCm versions the 7.2.4 driver supports; the ROCm of `LUMI/25.03` and the driver before the upgrade; whether
   the 2x2 slowdown of Snellius occurs with Cray MPICH or MPICH 5.
 

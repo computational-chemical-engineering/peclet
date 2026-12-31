@@ -19,7 +19,7 @@ version tags and publishes them to the GitHub Container Registry. Pull on a logi
 ```bash
 apptainer pull oras://ghcr.io/computational-chemical-engineering/peclet-cpu:latest
 apptainer pull oras://ghcr.io/computational-chemical-engineering/peclet-cuda:sm80   # Snellius A100
-apptainer pull oras://ghcr.io/computational-chemical-engineering/peclet-hip:gfx90a  # LUMI MI250X: 1.5.0 does not work, see docs/LUMI.md
+apptainer pull oras://ghcr.io/computational-chemical-engineering/peclet-hip:gfx90a  # LUMI MI250X, see docs/LUMI.md
 ```
 
 Or build them yourself from the `.def` files below.
@@ -54,34 +54,32 @@ mpirun -np 4 apptainer exec peclet-cpu.sif python3 your_distributed_script.py
 srun apptainer exec --nv peclet-cuda.sif python3 your_script.py
 
 # AMD GPU (LUMI) — one container per rank, see below:
-srun --mpi=pmi2 -n8 --gpus-per-node=8 containers/lumi-run.sh peclet-hip.sif your_script.py
+srun -n8 --gpus-per-node=8 containers/lumi-run.sh peclet-hip.sif your_script.py
 ```
 
 ## LUMI (the `hip.def` MPI model)
 
-`hip.def` starts from the `mpich` layer of the LUMI AI Factory images: Ubuntu 24.04, ROCm 7.2.4, libfabric with
-the Slingshot `cxi` provider, and MPICH 5 with HIP support. MPI therefore comes from inside the image, and
-[`lumi-run.sh`](lumi-run.sh) only binds the GPU and the project file systems. [`submit/lumi.slurm`](submit/lumi.slurm)
-adds the GPU and core binding and checks that the ranks form one MPI job.
+`hip.def` starts from the `mpich` layer of the LUMI AI Factory images: Ubuntu 24.04, ROCm, libfabric with the Slingshot
+`cxi` provider, and MPICH with HIP support. [`lumi-run.sh`](lumi-run.sh) starts one container per rank, binds the project
+file systems and chooses the MPI; [`submit/lumi.slurm`](submit/lumi.slurm) adds the GPU and core binding and checks that the
+ranks form one MPI job. No modules are needed.
 
-Images up to 1.5.0 are different: ROCm 6.2.4 and Ubuntu's MPICH 4.0, which cannot use Slingshot. For those the
-host Cray-MPICH is injected over the image's `libmpi.so.12` (the MPICH ABI):
-
-```bash
-module load LUMI/25.09 partition/G rocm
-module swap cray-mpich cray-mpich-abi                 # the variant that provides libmpi.so.12
-PECLET_LUMI_MPI=cray srun -n8 --gpus-per-node=8 containers/lumi-run.sh peclet-hip.sif my_run.py
-```
+| `PECLET_LUMI_MPI` | MPI | Start with |
+|---|---|---|
+| `cray` (default) | LUMI's Cray MPICH, in its MPICH-compatible build, in place of the image's `libmpi.so.12`. As fast as a build from source | `srun` |
+| `container` | the MPICH in the image: same results, but slow for small messages between GPUs | `srun --mpi=pmi2` |
 
 Notes / gotchas:
-- **ROCm version.** A ROCm driver supports only a range of container ROCm versions. 7.2.4 fits LUMI after its
-  January 2027 upgrade, 6.2.4 before it. For another version change the `From:` line of `hip.def`.
+- **Do not use `1.5.0-gfx90a`.** Its flow, dem, voro and pnm modules cannot be loaded. `1.5.0-rocm6.4-gfx90a` replaces it.
+- **ROCm version.** A ROCm driver supports only a range of container ROCm versions. 6.4.4 fits LUMI before its January 2027
+  upgrade, 7.2.4 after it. Only the `From:` line of `hip.def` depends on this; both lines are given there.
+- **`mpi4py` is compiled for MPI 4.0**, because Cray MPICH 9.0.1 has no MPI 4.1 functions.
 - **GPU-aware MPI** must be asked for on LUMI (`PECLET_CORE_GPU_AWARE_MPI=1`, set by the image and by
   `lumi-run.sh`); `peclet.core` detects it only for OpenMPI. `0` stages the halo through the host.
-- **GTL (mode `cray`).** The GPU transport library is built against the host ROCm. `lumi-run.sh` preloads it,
-  because `mpi4py` starts MPI before a peclet module could bring it in. With the ROCm 7.2 of `LUMI/26.04` it also
-  needs `HSA_ENABLE_IPC_MODE_LEGACY=1` (set by `lumi.slurm`).
-- **Not usable off LUMI.** The MPI in the image has only the Slingshot network provider: elsewhere `MPI_Init` fails
+- **GTL (mode `cray`).** The GPU transport library of Cray MPICH needs the same major ROCm version as the image.
+  `lumi-run.sh` preloads it, because `mpi4py` starts MPI before a peclet module could bring it in. With ROCm 7.2 it
+  also needs `HSA_ENABLE_IPC_MODE_LEGACY=1`, says LUMI; to be tested after the upgrade.
+- **Not usable off LUMI.** The MPICH in the image has only the Slingshot network provider: elsewhere `MPI_Init` fails
   with "getinfo failed", and importing a GPU module without an AMD GPU aborts. Both are expected.
 - **Bind list.** `PECLET_LUMI_BIND` replaces the list of bound host paths.
 
@@ -97,6 +95,5 @@ Notes / gotchas:
 
 All three `.def` files are built by the umbrella `Containers` workflow on every family tag (and on a
 manual dispatch) and pushed to GHCR under the moving tags above plus a pinned `X.Y.Z` tag per release.
-The CPU and CUDA images are exercised on Snellius; the HIP image links and installs the whole family
-but has not yet run on AMD hardware — see `../docs/LUMI.md`. Assumptions are
+The CPU and CUDA images are exercised on Snellius, the HIP image `1.5.0-rocm6.4-gfx90a` on LUMI (`../docs/LUMI.md`). Assumptions are
 noted in `../docs/DEPLOYMENT.md`.

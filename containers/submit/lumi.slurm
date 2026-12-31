@@ -13,7 +13,7 @@
 #          with a fixed multigrid depth.
 # ARGS     arguments for SCRIPT
 # SIF      image (default: /project/<account>/peclet/peclet-hip.sif; the home quota is only 20 GB)
-# STACK    with PECLET_LUMI_MPI=cray only: the LUMI software stack that provides Cray-MPICH
+# PECLET_LUMI_MPI  cray (default) or container, see containers/lumi-run.sh. No modules are needed.
 #SBATCH --job-name=peclet
 #SBATCH --partition=dev-g
 #SBATCH --nodes=1
@@ -28,19 +28,10 @@ cd "$SLURM_SUBMIT_DIR"
 SIF="${SIF:-/project/$SLURM_JOB_ACCOUNT/peclet/peclet-hip.sif}"
 SCRIPT="${SCRIPT:-/opt/peclet/flow/scripts/verify_mpi_spheres_sdflow.py}"
 RUN="${RUN:-containers/lumi-run.sh}"
-export PECLET_LUMI_MPI="${PECLET_LUMI_MPI:-container}" OMP_NUM_THREADS="${OMP_NUM_THREADS:-7}"
+export PECLET_LUMI_MPI="${PECLET_LUMI_MPI:-cray}" OMP_NUM_THREADS="${OMP_NUM_THREADS:-7}"
 
-MPIOPT="--mpi=pmi2"
-if [ "$PECLET_LUMI_MPI" = cray ]; then
-  STACK="${STACK:?PECLET_LUMI_MPI=cray needs STACK=LUMI/<yy.mm>}"
-  set +u
-  module load "$STACK" partition/G rocm
-  module swap cray-mpich cray-mpich-abi
-  set -u
-  MPIOPT=""
-  # The GTL library needs this with the ROCm 7.2 of LUMI/26.04 (LUMI update page, January 2027).
-  if [ "$STACK" = LUMI/26.04 ]; then export HSA_ENABLE_IPC_MODE_LEGACY=1; fi
-fi
+MPIOPT=""
+if [ "$PECLET_LUMI_MPI" = container ]; then MPIOPT="--mpi=pmi2"; fi
 
 # One GCD per rank, and the CPU cores of the L3 region attached to that GCD (LUMI docs, "Distribution
 # and binding"; core 0 of each region is reserved by the system).
