@@ -307,6 +307,14 @@ The wheel builds against core v1.8.1 (was v1.3.0).
   was wrong**, on both grids, also in the released 1.4.0. **Results change** for these runs; without a moving body the flow does not change. The traction
   (`diagnostics.hydro_force_torque_traction()`) counted the domain walls as body surface for fixed bodies too, and changes there. Sphere moving in a closed box: traction within
   0.3 % of the same box made as a body in the scene, which is also the workaround for older versions. ctest `moving_body_domain_walls`, also np 2 (flow e55310d).
+- **Fix (collocated two-phase flow with implicit advection):** with variable density the matrix and the right-hand side of the momentum equation used different densities, so the error
+  depended on the direction of the axis: for a drop of 10 times the density the mirrored problem differed from the mirrored flow by 4.6 % of the largest velocity. **Results change** for
+  `SolverColocated` with variable density and advection, if `set_implicit_advection(True)` is set or a domain face is a wall or open (implicit advection is then automatic). Rising bubble at density
+  ratio 10: peak velocity +0.27 %. The fault is also in 1.4.0. ctest `density_mirror` (flow bc399f6).
+- **Fix (sharp viscous stress near an outflow face):** the interface fit read a tangential velocity beyond the outflow face that was never set. Runs on one rank and on several differed by 2e-5 of the
+  inflow velocity in a small test, now by 5e-15. **Results change** slightly for staggered VoF runs with two viscosities whose interface is close to an outflow face. ctests `sharp_stress_outflow_np1`, `_np2` (flow dc79bec).
+- **Change (`set_collocated_scheme("embed")`):** `step()` raises `ValueError` while momentum advection is on (the default). The scheme has no advection term and returned the Stokes result without a message.
+  Call `set_advection(False)`, or choose another scheme. ctest `embed_stokes_only` (flow 12c77a7).
 - **Fix (implicit drag in cut cells; results change with drag AND an immersed solid):** the drag coefficient of
   `enable_drag()` was added to the momentum row of a cut cell without the row's cut-cell scale D, so it acted as
   beta/D (five times too strong at 0.17 cell from a flat wall). Results with drag AND cut cells change; without
@@ -455,7 +463,7 @@ The wheel builds against core v1.8.1 (was v1.3.0).
   check the largest gas velocity.
 - With two or more outer iterations (`diagnostics.set_outer_iterations`) the pressure at block edges and periodic sides is one iteration old: a flow that
   should be uniform varies by up to 7 %.
-- Collocated grid, momentum advection with a solid or with variable density: not mirror symmetric (0.1 to 5 %).
+- Collocated grid, momentum advection with a solid: not mirror symmetric (0.1 to 5 %).
 
 ### `peclet-dem`
 

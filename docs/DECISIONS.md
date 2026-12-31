@@ -24,7 +24,7 @@ is authoritative.
 
 ## flow — Navier-Stokes, IBM, pressure/velocity solve
 
-310 in force, 46 superseded — full text in [`decisions/flow.md`](decisions/flow.md)
+313 in force, 46 superseded — full text in [`decisions/flow.md`](decisions/flow.md)
 
 ### In force
 
@@ -71,6 +71,7 @@ is authoritative.
 - **Collocated momentum advection uses the PROJECTED divergence-free face field, not the cell→face average**. **Rejected:** the un-projected cell→face average ½(u_i+u_j) as the collocated advecting velocity  <sub>flow/doc/uf_advection.md;</sub>
 - **Collocated pressure coupling is the ABC (MAC) approximate projection, NOT Rhie–Chow**. **Rejected:** Rhie–Chow interpolation as the collocated coupling  <sub>sdflow-collocated-solver.md:37-39</sub>
 - **Collocated variable density (V8): the mass-adjoint ABC pair; the face-acceleration form is retired**. **Rejected:** face acceleration after the viscous solve (non-incremental; unstable with the rotational  <sub>flow</sub>
+- **Collocated variable density: the implicit advection uses the density of the cell**. **Rejected:** the mean of the cell and its lower neighbor on the collocated grid (the matrix and the deferred correction then do not cancel, and the result depends   <sub>flow</sub>
 - **Comm-avoiding red-black smoothing defaults off on a device backend, on on a host backend**. **Rejected:** on everywhere  <sub>flow</sub>
 - **Comm-avoiding red-black smoothing is off across a periodic axis of ODD global extent**. **Rejected:** fixing the ring parity inside the CA kernels  <sub>flow</sub>
 - **Communication-avoiding coarse smoothing with walls (WO-K2) is NOT adopted; measured neutral to harmful on genoa**. **Rejected:** merging K2; narrowing "Domain-BC paths stay blocking" for it (the entry stays as it was)  <sub>flow</sub>
@@ -265,6 +266,7 @@ is authoritative.
 - **The VoF momentum flux defaults to 'muscl_phase'; never a slope of the mixed CV velocity without the cap**. **Rejected:** 'upwind' as the default (first order: P1 Re 35.33 at d/h 16, 36.41 at d/h 24 vs 38.60);  <sub>flow</sub>
 - **The agglomerated-bottom MG anomaly required a per-fluid-component null-space projector, a double row-sum, and a looser inner tolerance**. **Rejected:** projecting the all-cell mean (rather than per-connected-fluid-component); leaving MG coefficients in single-precision row sums uncorrected; an inner t  <sub>agglomerated-bottom-ibm-fix.md:15</sub>
 - **The balanced-force projection is an option on both grids, default ON on collocated variable-rho (V8), OFF elsewhere**. **Rejected:** always-on (the user asked for an option); default off on V8 (loses the settled  <sub>flow</sub>
+- **The collocated 'embed' scheme refuses momentum advection**. **Rejected:** solving Stokes flow without a message (as before); switching advection off silently.  <sub>flow</sub>
 - **The default level-0 decomposition is the AUTO policy (legacy when exact, else balance-aware coarse-first); levels=1 = legacy, levels>=2 unchanged**. **Rejected:** legacy as is (24x1 imbalance 2.000, ~-15 ms genoa); plain coarse-first default (12x2 +3.4 ms local); Balanced for explicit levels >= 2 (moved publishe  <sub>flow</sub>
 - **The defect-correction rule: Krylov matvec/residual must be the exact double operator in flux form; preconditioners below may stay float**.  <sub>defect-correction-campaign.md:14-17</sub>
 - **The device bottom factor stays in the global-memory schedule; the team-shared-memory schedule (F1) is rejected on measurement**. **Rejected:** shared-memory Σ -> L -> W factor (R-2); B2 bottom FCG v2 (R-1) in this package  <sub>design</sub>
@@ -291,6 +293,7 @@ is authoritative.
 - **The scalar probe distance is s = 1.1·½Σ|n_a|h_a (0.55–0.95 h), the shortest that never needs the fallback**. **Rejected:** AMReX's κ-dependent short probe dx_eb = max(0.3, (κ² − ¼)/(2κ)) h with renormalized fallback (762 fallbacks, order 0.7–1.2, erratic); a 0.3 h probe (o  <sub>flow</sub>
 - **The scalar unknown sets follow the snapped apertures; κ = 0 ⇒ all apertures 0 by the strict-sign rule**. **Rejected:** unknown sets from a κ that is not the apertures' own volume (plane-cube `plicVolume`: κ = 0 next to an open face, κ > 0 behind all-closed faces, i.e.   <sub>flow</sub>
 - **The scalar-transport and phase-change energy API is physical under an armed extent, converted at the boundary**. **Rejected:** documenting the scalar/energy surface as internal (cell) units — "silently wrong" is the failure class U3's four missed setters already showed; conver  <sub>flow</sub>
+- **The sharp interface's fit reads a zero-gradient tangential velocity beyond an outflow face**. **Rejected:** leaving the ghost as the fill left it (an old value undivided, the image of the inflow side through `init_mpi`).  <sub>flow</sub>
 - **The standalone V-cycle pressure driver does not honor set_pressure_solver_params(n) and is ~30x slower at small grids**.  <sub>flow-thermal-convection-validated.md:25</sub>
 - **The transient ScalarMG level rule switches to the full table at κ_A = 1 + 4 dt'D'Σw_a ≥ 25 (Amendment A3, ruling D-WO9-3)**. **Rejected:** κ_A = 13, the design's value, kept by D-WO9-2 only because level 0 there took 11 iterations on one cold first step against G-iter's ≤ 10; κ_A ≈ 49 (co  <sub>flow</sub>
 - **The velocity MG stays FP64**. **Rejected:** an FP32 velocity V-cycle (levels >= 1 only would save <= 0.4 ms)  <sub>`doc/vof_projection_cost_design.md`</sub>

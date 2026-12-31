@@ -5493,3 +5493,31 @@ Do not reverse an entry here without recording a new decision that supersedes it
 - rejected: a warning at every such solve (64 of 223 test programs, 3 of 15 gallery cases; above 1e-2: 11 and 0); a threshold on the factor above
   the tolerance (depends on the tolerance asked).
 - guard: ctests `momentum_capped_solves`, `momentum_stall_warning`
+
+### Collocated variable density: the implicit advection uses the density of the cell
+- area: flow (collocated grid, variable density, momentum)
+- source: flow `bc399f6`; `buildAdvStencilVar` in `src/flow_ibm_core.hpp`; bubble_column_perf/organize/evidence/embedref
+- decided: 2026-12-31 (Desk card `vof-small3-land`)
+- status: settled
+- decision: the upwind part of the matrix is weighted with the density at the velocity unknown, as the time term and the right-hand side are: the face mean on the staggered grid, the cell's own value on the
+  collocated grid.
+- rejected: the mean of the cell and its lower neighbor on the collocated grid (the matrix and the deferred correction then do not cancel, and the result depends on the axis direction).
+- guard: ctest `density_mirror`
+
+### The collocated 'embed' scheme refuses momentum advection
+- area: flow (collocated grid)
+- source: flow `12c77a7`; `embedStokesPrecheck` in `src/flow_ibm_project.hpp`
+- decided: 2026-12-31 (Desk card `vof-small3-land`)
+- status: settled
+- decision: `step()` raises while advection is on; the scheme stays available for Stokes flow.
+- rejected: solving Stokes flow without a message (as before); switching advection off silently.
+- guard: ctest `embed_stokes_only`
+
+### The sharp interface's fit reads a zero-gradient tangential velocity beyond an outflow face
+- area: flow (VoF, sharp viscous stress, open boundaries)
+- source: flow `dc79bec`; `fillOutflowTangentialGhosts` in `src/flow_ibm_closures.hpp`; bubble_column_perf/organize/evidence/openface
+- decided: 2026-12-31 (Desk card `vof-small3-land`)
+- status: settled
+- decision: before the fit, the tangential components of the old velocity get the outflow condition beyond each outflow face; the normal component keeps the plane the projection wrote.
+- rejected: leaving the ghost as the fill left it (an old value undivided, the image of the inflow side through `init_mpi`).
+- guard: ctests `sharp_stress_outflow_np1`, `sharp_stress_outflow_np2`
