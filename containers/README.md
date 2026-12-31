@@ -66,8 +66,8 @@ ranks form one MPI job. No modules are needed.
 
 | `PECLET_LUMI_MPI` | MPI | Start with |
 |---|---|---|
-| `cray` (default) | LUMI's Cray MPICH, in its MPICH-compatible build, in place of the image's `libmpi.so.12`. As fast as a build from source | `srun` |
-| `container` | the MPICH in the image: same results, but slow for small messages between GPUs | `srun --mpi=pmi2` |
+| `container` (default) | the MPICH in the image: right in all tests, 12 % slower on one node and 34 % on two than `cray` with direct GPU copies | `srun --mpi=pmi2` |
+| `cray` | LUMI's Cray MPICH, in its MPICH-compatible build, in place of the image's `libmpi.so.12`. **Its direct GPU copies crashed or gave wrong results** ([docs/LUMI.md](../docs/LUMI.md) section 3), so the script switches them off, which makes it the slower one | `srun` |
 
 Notes / gotchas:
 - **Do not use `1.5.0-gfx90a`.** Its flow, dem, voro and pnm modules cannot be loaded. `1.5.0-rocm6.4-gfx90a` replaces it.

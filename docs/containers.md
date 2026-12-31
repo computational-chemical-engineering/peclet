@@ -89,7 +89,7 @@ and at runtime the **host** MPI + interconnect libraries are bound in. Each syst
 | System | Target | Image | Wrapper | Submit script |
 |---|---|---|---|---|
 | **Snellius** | NVIDIA A100/H100 multi-GPU | `peclet-cuda:*-sm80` / `-sm90` | `snellius-run.sh` (binds host OpenMPI+UCX+PMIx, `--nv`) | `submit/snellius.slurm` |
-| **LUMI-G** | AMD MI250X multi-GPU | `peclet-hip:*-gfx90a` | `lumi-run.sh` (host Cray MPICH in place of the image's MPICH, or the image's own) | `submit/lumi.slurm` |
+| **LUMI-G** | AMD MI250X multi-GPU | `peclet-hip:*-gfx90a` | `lumi-run.sh` (the image's own MPICH; the host's Cray MPICH gave wrong results, see [LUMI.md](LUMI.md) section 3) | `submit/lumi.slurm` |
 | **TU/e SMM** | AMD Genoa multi-node CPU (hybrid MPI+OpenMP) | `peclet-cpu` | `tue-run.sh` (binds host OpenMPI, `OMP_NUM_THREADS`) | `submit/tue-smm.slurm` |
 
 The wrapper is launched **by** `srun`, one container per rank:

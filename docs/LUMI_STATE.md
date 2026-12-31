@@ -10,7 +10,8 @@ Marks: [LUMI] read on LUMI's pages on 2026-12-22; [inf] inference, not tested.
 - **LUMI is open again since 30 December, and release 1.5.0 built from source runs on it** (`LUMI/25.09`, ROCm 6.4.4, Cray MPICH 9.0.1): G1 and
   G2 pass on 1 and 8 GCDs of one node ([LUMI.md](LUMI.md) section 5). First run of peclet on AMD hardware.
 - **The container works:** `peclet-hip:1.5.0-rocm6.4-gfx90a` (published 31 December, branch `hip-image-1.5.0`; the moving tag `gfx90a` points
-  to it) passes all tests on one and two nodes, at the speed of the source build. It fits LUMI until the upgrade. The image `1.5.0-gfx90a` cannot
+  to it), with the MPI in the image. **Cray MPICH 9.0.1 with direct GPU copies is not reliable:** crashes at 512^3 on 8 GCDs, wrong results on one
+  node, in the container and from source ([LUMI.md](LUMI.md) section 3). Found 31 December after the first tests had passed; cause open. The image fits LUMI until the upgrade. The image `1.5.0-gfx90a` cannot
   be loaded and stays online with a warning.
 - LUMI is down from 11 to 29 January for its upgrade.
 - **The packed bed at 384^3 passes G3, G4 (with `main`) and G5 on 1 to 8 GCDs, and Zick and Homsy is reproduced** (30 December; numbers in
@@ -99,7 +100,7 @@ Before 11 January: 25.03 or 25.09 is LUMI's advice; the preview containers `ccpe
 | File | Now |
 |---|---|
 | `containers/hip.def` | AI Factory `mpich` layer (pinned tag): ROCm 7.2.4 on `main`, ROCm 6.4.4 for the image of 31 December; MPI with GPU and Slingshot support inside the image; `amr` added |
-| `containers/lumi-run.sh` | Mode `cray` (default) puts the host's Cray MPICH in the place of the image's; mode `container` uses the image's own, which is slower |
+| `containers/lumi-run.sh` | Mode `container` (default) uses the image's MPICH; mode `cray` the host's, with its direct GPU copies switched off |
 | `containers/submit/lumi.slurm` | GPU and core binding, check that the ranks form one MPI job, device buffers on and printed, any script; header has the `scaling_bench.py` command |
 | `tools/hpc/install_lumi.sh` | Stack as a parameter (default `LUMI/26.03`; `LUMI/25.09` for January; 25.03 needs `LUMI_ROCM`), build in `/tmp`, three files kept on `/project` |
 | `docs/LUMI.md`, `docs/containers.md`, `containers/README.md`, `docs/RELEASE.md` section 8 | Billing, partitions, stacks; results of 30 December; container instructions, warning about `1.5.0-gfx90a` |
@@ -128,7 +129,7 @@ then PyTorch). They lie on LUMI under `/appl/local/laifs/containers/` and, all l
 | G8 Weak scaling up to 4 nodes (32 GCDs) | weak efficiency at least 50 % (Snellius: 64 % bed, 73 % Taylor-Green); pressure iterations 29.7 +/- 1, at most 33 | open. `main` 50cdc02 already needs 28.6 on one node, 0.1 below this band, which was set for 1.5.0: set the band for the chosen version before the series |
 | G9 First rung above 2^31 cells (8 nodes, 64 GCDs) | G3 velocity check and G8 iterations hold | open |
 | G10 Before 256 nodes | G3 check holds at 128 nodes; budget left for both runs and one repeat; the user's go | open |
-| G11 Image against source build, same version, bed and Taylor-Green, 1 GCD, 1 node, 4 nodes, 3 repetitions | image at most 3 % slower per step, at every size. Otherwise: find the cause (MPI, ROCm, compiler flags), try the host's MPI in the image; if it stays slower, `build` becomes the advised route for large runs and the instructions give the difference | bed on 1 and 2 nodes: **PASS** 31 Dec, within 1 % (with the image's own MPICH 12 % and 34 % slower); one GCD: earlier build of the image, 2 % faster. Taylor-Green and 4 nodes: open |
+| G11 Image against source build, same version, bed and Taylor-Green, 1 GCD, 1 node, 4 nodes, 3 repetitions | image at most 3 % slower per step, at every size. Otherwise: find the cause (MPI, ROCm, compiler flags), try the host's MPI in the image; if it stays slower, `build` becomes the advised route for large runs and the instructions give the difference | bed on 1 and 2 nodes: **MISS** 31 Dec, 12 % and 34 % slower with the image's own MPICH; within 1 % with Cray MPICH and direct GPU copies, but that is not reliable; one GCD: earlier build of the image, 2 % faster. Taylor-Green and 4 nodes: open |
 | G12 Package, tried by someone who does not know peclet, with their own project | `check` passes within 30 minutes of own time, using the instructions page only | open |
 
 Between AMD and other hardware, compare with tolerances, never bit for bit.

@@ -1,5 +1,5 @@
 #!/bin/bash
-# LUMI-G (AMD MI250X, gfx90a) — a distributed peclet run with the HIP container. UNTESTED (docs/LUMI.md).
+# LUMI-G (AMD MI250X, gfx90a) — a distributed peclet run with the HIP container. See docs/LUMI.md.
 # 8 GCDs per node = 8 MPI ranks per node. standard-g bills whole nodes: 4 GPU-hours per node-hour.
 #
 #   sbatch --account=project_46XXXXXXX containers/submit/lumi.slurm                  # smoke test
@@ -13,7 +13,7 @@
 #          with a fixed multigrid depth.
 # ARGS     arguments for SCRIPT
 # SIF      image (default: /project/<account>/peclet/peclet-hip.sif; the home quota is only 20 GB)
-# PECLET_LUMI_MPI  cray (default) or container, see containers/lumi-run.sh. No modules are needed.
+# PECLET_LUMI_MPI  container (default) or cray, see the warning in containers/lumi-run.sh. No modules are needed.
 #SBATCH --job-name=peclet
 #SBATCH --partition=dev-g
 #SBATCH --nodes=1
@@ -28,7 +28,7 @@ cd "$SLURM_SUBMIT_DIR"
 SIF="${SIF:-/project/$SLURM_JOB_ACCOUNT/peclet/peclet-hip.sif}"
 SCRIPT="${SCRIPT:-/opt/peclet/flow/scripts/verify_mpi_spheres_sdflow.py}"
 RUN="${RUN:-containers/lumi-run.sh}"
-export PECLET_LUMI_MPI="${PECLET_LUMI_MPI:-cray}" OMP_NUM_THREADS="${OMP_NUM_THREADS:-7}"
+export PECLET_LUMI_MPI="${PECLET_LUMI_MPI:-container}" OMP_NUM_THREADS="${OMP_NUM_THREADS:-7}"
 
 MPIOPT=""
 if [ "$PECLET_LUMI_MPI" = container ]; then MPIOPT="--mpi=pmi2"; fi

@@ -1,9 +1,12 @@
 # Running peclet on LUMI (CSC / EuroHPC)
 
-> **Status, 31 December 2026.** Release 1.5.0 runs on LUMI-G, built from source on `LUMI/25.09` and from the container
-> `peclet-hip:1.5.0-rocm6.4-gfx90a`, on one and two nodes. Both give the published results for a packed bed of 57 million cells,
-> at the same speed (§5). Not tested: more than two nodes, particles under gravity, the software after the January 2027
-> upgrade. **Do not use the image `1.5.0-gfx90a`:** its flow, dem, voro and pnm modules cannot be loaded.
+> **Status, 31 December 2026, evening. WARNING: Cray MPICH 9.0.1 with its direct GPU copies (the default) can crash or give wrong results
+> on several GPUs of a node**, in the container and in a build from source (§3). Use the container with its own MPI, which is now the default of
+> `containers/lumi-run.sh` and `lumi.slurm`; copies of these scripts from before this change must be replaced. Runs on one GPU are not affected.
+>
+> Release 1.5.0 runs on LUMI-G from source and from the container `peclet-hip:1.5.0-rocm6.4-gfx90a`, on one and two nodes. Not tested: more than two
+> nodes, particles under gravity, the software after the January 2027 upgrade. **Do not use the image `1.5.0-gfx90a`:** its flow, dem, voro
+> and pnm modules cannot be loaded.
 
 ## Coordinates
 
@@ -93,11 +96,29 @@ and then runs `SCRIPT`. `containers/lumi-run.sh` starts one container per rank a
 
 | `PECLET_LUMI_MPI` | MPI | Bed of §5, 8 / 16 GCDs |
 |---|---|---|
-| `cray` (default) | LUMI's Cray MPICH (its MPICH-compatible build, newest installed version) in place of the image's `libmpi.so.12` | 0.70 s / 0.50 s per step |
-| `container` (with `srun --mpi=pmi2`) | the MPICH 4.3.2 in the image | 0.79 s / 0.67 s per step |
+| `container` (default, with `srun --mpi=pmi2`) | the MPICH 4.3.2 in the image | 0.79 s / 0.67 s per step |
+| `cray` | LUMI's Cray MPICH (its MPICH-compatible build, newest installed version) in place of the image's `libmpi.so.12` | with direct GPU copies 0.70 s / 0.50 s, **but not reliable**; without them (as the script sets it) more than twice as slow on 8 GCDs |
 
-Both give the same results. The MPICH in the image is slow for small messages between GPUs: 13 to 15 µs for up to 64 kB on one node,
-against 0.4 to 0.8 µs (up to 512 bytes) with Cray MPICH. Changing its settings for direct GPU copies made no difference.
+**Why not Cray MPICH** (31 December 2026, version 9.0.1, runs of 3 steps on 8 GCDs of one node, bed of spheres):
+
+| Variant | 512³ cells, normal nodes | 384³ cells, normal node | 384³ cells, node nid005019 |
+|---|---|---|---|
+| Cray MPICH, default, container | 8 of 8 crashed | 8 of 8 right | 10 of 11 wrong |
+| Cray MPICH, default, source build | 7 of 8 crashed | | |
+| Cray MPICH, `MPICH_GPU_IPC_CACHE_MAX_SIZE=1000` | 8 of 8 right | 10 of 10 right | 2 of 5 wrong |
+| MPICH of the image | 12 of 12 right | 10 of 10 right | 5 of 5 right |
+
+- A crash is a "Memory access fault by GPU" in the first steps. A wrong run ends normally: its mean velocity is off by anything from the tenth digit to 1 %, and the pressure
+  iterations of a step jump from 22 to 0 or 500. "Right" means the same mean velocity in all 13 digits.
+- On nid005019 each GPU alone gives the right result (24 of 24), so the calculation is not at fault but the exchange between GPUs.
+- The cause is not known. A larger store for handles of GPU memory of other processes (default 50) helps, so the replacement of handles is
+  probably a part of it. `MPICH_GPU_NO_ASYNC_COPY=1` is no cure either (3 of 3 runs with 640³ cells wrong on nid005019).
+- With `MPICH_GPU_IPC_ENABLED=0` the 3 runs made are right, at 2.4 times the step time (384³) with the direct copies. A build from source needs this setting;
+  `tools/hpc/install_lumi.sh` writes it into the `.env` file.
+- The results in §5 with Cray MPICH stand: they agree in all digits with each other, and with the CPU where that was run.
+
+The MPICH in the image is slow for small messages between GPUs: 13 to 15 µs for up to 64 kB on one node, against 0.4 to 0.8 µs (up to 512 bytes) with Cray
+MPICH.
 
 **This image is release 1.5.0 and has the known faults of that release:** in `dem`, deep beds under gravity are compressed too much; in `flow`,
 an axis of 1 or 2 periodic cells gives wrong results on one process.

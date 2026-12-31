@@ -6,8 +6,8 @@ From: docker.io/lumiaifactory/lumi-multitorch:mpich-u24r72f21m50t213-20261203_15
 #
 # Base = the "mpich" layer of the LUMI AI Factory images (no PyTorch in it): Ubuntu 24.04, ROCm,
 # libfabric with the Slingshot `cxi` provider, and MPICH built with HIP support, so the image is complete.
-# On LUMI, containers/lumi-run.sh uses the host's Cray MPICH instead: same results, but the image's MPICH
-# is slow for small messages between GPUs (docs/LUMI.md).
+# On LUMI, containers/lumi-run.sh uses that MPICH. The host's Cray MPICH 9.0.1 is faster but crashed or gave
+# wrong results on several GPUs (docs/LUMI.md).
 #
 # THE BASE LINE ABOVE IS THE ONLY THING THAT DEPENDS ON THE STATE OF LUMI: its GPU driver supports only
 # a range of ROCm versions.

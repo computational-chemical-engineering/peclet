@@ -54,6 +54,8 @@ cat > "$ENVFILE" <<ENV
 module load $STACK partition/G
 module load PrgEnv-gnu craype-accel-amd-gfx90a $ROCM cray-python
 export MPICH_GPU_SUPPORT_ENABLED=1
+# The direct GPU copies of Cray MPICH 9.0.1 gave crashes and wrong results (docs/LUMI.md, section 3).
+export MPICH_GPU_IPC_ENABLED=\${MPICH_GPU_IPC_ENABLED:-0}
 # peclet.core detects GPU-aware MPI only for OpenMPI; with Cray MPICH it must be asked for. 0 = host staging.
 export PECLET_CORE_GPU_AWARE_MPI=\${PECLET_CORE_GPU_AWARE_MPI:-1}
 ${IPC_LEGACY:+export HSA_ENABLE_IPC_MODE_LEGACY=1}
