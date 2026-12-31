@@ -321,7 +321,9 @@ The wheel builds against core v1.8.1 (was v1.3.0).
   a cut cell or without drag they are bit-identical. In porous mode one step now removes a pressure disturbance
   at an immersed wall (6 to 42 % of it was left). Between FIXED walls on a coarse grid the error of dp/dx becomes
   slightly larger (porous slit, beta W^2/mu = 200, 12 cells: 1.5 % against 0.4 %), because the old fault cancelled
-  part of the wall closure's error. (`doc/porous_drag_scheme.md` §2, ctests `drag_cut_cells`, `drag_pressure_loop`.)
+  part of the wall closure's error. In channels of 12 cells and wider dp/dx shifts by about 1 to 3 %; in a round vessel 5 cells wide
+  (`coupling/examples/fluidized_bed.py`, one run each) the drag over the weight of the grains changes from 0.66 to 0.55 at half the minimum
+  fluidization velocity and from 0.74 to 0.81 at that velocity. (`doc/porous_drag_scheme.md` §2, ctests `drag_cut_cells`, `drag_pressure_loop`.)
 - **Fix (outflow backflow stabilization in cut cells):** the term acted as beta/D there. Affected: a
   solid that reaches an outflow face and reversed flow in its cut cells; the term is on by default (0.2). Every
   other run is bit-identical. (ctest `backflow_cut_cells`.)
@@ -633,8 +635,32 @@ The wheel builds against core v1.8.1 (was v1.3.0).
 
 ### `peclet-coupling`
 
+#### Changed (named numerics change)
+
+- **The numbers of every `CfdDem` run on the staggered solver change: the drag now sees the gas velocity in the grain's own cell.** flow
+  keeps u, v and w on the lower faces of a cell; the drag read them as if they were cell values, half a cell off along each axis. Now it takes
+  the mean of the two faces of the cell, so gas and grains exchange the same momentum. Fixed beds: drag over pressure drop times area
+  1.0000 instead of 0.984 to 1.014 in small uneven beds and 1.001 to 1.002 in random beds; the lowest layer of a bed gets 0.83 of the Ergun drag of
+  the layers inside (0.67 before). A bubbling bed of 24,300 grains, 10 cells of 3 grain diameters high, at 1.8 times the minimum
+  fluidization velocity (8 pairs of runs): drag -0.6 % of the weight (standard error 0.15), pressure drop unchanged, load on floor and
+  walls +0.5 %, **bed height +5.6 %**. `SolverColocated` keeps its velocity in the cell: only its ghost values at walls change.
+- At a side that is not periodic, the velocity beyond the boundary is that of the cell at the boundary, as for the void fraction. Before,
+  the value of the opposite side of the box stood there. The upper face of the last cell is flow's own (wall, inflow, outflow), in every
+  evaluation, also in calls of `compute_forces` between two steps; until the first `step()`, after `rebalance()`, and in a loop of your own with
+  `flow.step()` the lower face of that cell stands in, because flow does not say whether its outer face is up to date.
+- **`CfdDem(porous=True)` raises `ValueError` for a body set with `set_solid(phi)`**, without cut cells: set it with `set_solid(phi, True)`.
+  See Fixed.
+- `last_slip` and `slip()` are the slip that the drag law used. Next to an immersed solid they were another one.
+- The drag step costs 0.84 to 0.88 of the time it took.
+
 #### Fixed
 
+- **On several ranks, a rank without grains no longer adds old drag to its neighbor.** Where a bed ended at the block of an empty rank, the drag
+  coefficient of its last layer grew in every step, and the gas stopped or diverged. Only with a flow built with MPI (its wheels on PyPI have none).
+- **`CfdDem(porous=True)` no longer erases an immersed body.** The volume-averaged gas needs flow's cut-cell pressure operator; where flow had none,
+  the driver installed one with a geometry of fluid alone, also over a body set with `set_solid(phi)`. The gas then went through the body, without a
+  message. In peclet-coupling 0.3.0 to 1.2.0 with peclet-flow 0.4.0 or later. A body set with `set_solid(phi, True)` or
+  `set_solid_from_scene()` was never touched, nor was `porous=False`.
 - **`ResolvedCfdDem` raises when `flow` or `dem` is distributed over ranks.** It has no parallel form; each rank resolved its own grains
   only. A simulation of its own on every rank is allowed.
 - **An `mpi4py` that cannot be imported, or that belongs to another MPI and reports one rank, raises** in a run on several ranks; both
@@ -645,6 +671,11 @@ The wheel builds against core v1.8.1 (was v1.3.0).
 - **`examples/fluidized_bed.py` is a fluidized bed now**: 0.5 mm glass in air at 1.8 times the minimum fluidization velocity, in SI units. It
   used to run at 1500 times that velocity.
 
+#### Removed
+
+- The private function `_coupling.interpolate_velocity`; the kernels `compute_drag_implicit` and `compute_drag_feedback` return the gas
+  velocity at the grains and take it as an argument. Nothing in the public API changes.
+
 #### Changed
 
 - `CfdDem(advection=False)` now switches the gas advection off explicitly instead of relying on
@@ -652,6 +683,10 @@ The wheel builds against core v1.8.1 (was v1.3.0).
 
 #### Documentation
 
+- `examples/fluidized_bed.py` returns `pressure_drop`, times the area of the open cells over the weight, and says that flow charges whole cells;
+  `tests/test_fluidized_bed.py` holds the drag to it within 0.3 %.
+- README: what gas and grains exchange, and what is left (the lag of the semi-implicit drag, first order in `fluid_dt`, zero in a steady
+  state). `examples/fluidized_bed.py`: its table is measured again with flow e55310d and dem 27b7e48.
 - `ResolvedCfdDem(buoyancy=)`: the text had it the wrong way round. `True` (the default) belongs to a fluid without gravity, the usual
   periodic box; with gravity in the fluid equations use `False`, or the buoyancy is counted twice. Behaviour and default are unchanged.
 

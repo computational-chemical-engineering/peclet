@@ -5348,6 +5348,8 @@ Do not reverse an entry here without recording a new decision that supersedes it
   (it would only compensate the fault in the pressure loop, not in the drag).
 - known: between fixed walls on a coarse grid the flow-rate error is larger than with beta/D, whose second-order
   error cancelled part of the wall closure's; not a reason to go back.
+- size: dp/dx 1 to 3 % in channels of 12 cells and wider; in a round vessel 5 cells wide the drag on a bed changes by -17 % at half the
+  minimum fluidization velocity and by +10 % at that velocity (one run each, 2026-12-29).
 - guard: ctests `drag_cut_cells` (weight), `drag_pressure_loop` (porous pressure loop, np 1 and 2)
 
 ### The velocity multigrid's coarse operators carry the drag

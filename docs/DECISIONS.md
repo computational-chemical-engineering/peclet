@@ -764,10 +764,13 @@ is authoritative.
 
 ## coupling — CFD-DEM
 
-19 in force, 4 superseded — full text in [`decisions/coupling.md`](decisions/coupling.md)
+22 in force, 4 superseded — full text in [`decisions/coupling.md`](decisions/coupling.md)
 
 ### In force
 
+- **`CfdDem(porous=True)` refuses a body without cut cells**. **Rejected:** installing the operator with the body's own distance; a warning  <sub>coupling</sub>
+- **`CfdDem` gathers the mean of the two faces of a cell, with the weights of the deposit**. **Rejected:** the lower face with cell-center weights; a map shifted by half a cell; flux weighting with the void fraction  <sub>coupling</sub>
+- **A rank without grains clears its drag fields**. **Rejected:** calling the kernels with no grains  <sub>coupling</sub>
 - **CFD-DEM couples flow and dem in Python only, via DLPack, with no C++ link**. **Rejected:** a direct C++ link between flow and dem  <sub>multiphysics-framework-plan.md:408</sub>
 - **Causes ruled out before finding the epsilon-conservative-momentum fix**. **Rejected:** ∂ε/∂t RHS term as the cause; conservative-flux advection compensation alone as sufficient; PCG/Chebyshev/GraphAMG solver choice as the cause  <sub>porous-eps-conservative-momentum.md:17-19</sub>
 - **Centre-of-rotation convention: NaN follows the body, any finite point (including origin) pins**. **Rejected:** the old zeros-follow rule as ambiguous going forward (kept only for legacy 17-real array decode)  <sub>sdf-scene-campaign.md:139</sub>

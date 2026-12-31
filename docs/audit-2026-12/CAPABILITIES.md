@@ -60,7 +60,7 @@ The numbers in brackets point to the evidence below the table. Full evidence per
 | dem | deep beds of cubes keep overlaps of about 0.2 of their size | measured | open |
 | dem | the overlap correction runs away in some dense beds | measured | designed, waits for a signature |
 | flow | force on single bodies that touch | measured | repaired on main, 28 December |
-| flow | implicit drag in cells cut by an immersed wall: -86 to +78 % of the gas velocity there at strong drag | measured against an exact solution | repaired on a branch, lands 29 December |
+| flow | implicit drag in cells cut by an immersed wall: -86 to +78 % of the gas velocity there at strong drag | measured against an exact solution | repaired on main, 29 December |
 | flow | boxes with 1 or 2 cells along a periodic axis, one rank: velocity 5 to 50 times too low (since 0.1.0); one cell with variable density, two phases or porous gas: NaN | measured | repaired on main, 31 December |
 | flow | an outflow on the low side of an axis: the momentum solve ends too early, velocity off by up to 6 % of its largest value (since 0.5.0) | measured | repaired on main, 31 December |
 | flow | a rank with one cell at a wall, inflow or outflow (two cells at a low face with advection, staggered): wrong by up to 50 % (0.3 %) | measured | refused on main, 31 December |
@@ -77,10 +77,11 @@ The numbers in brackets point to the evidence below the table. Full evidence per
 | flow | `set_velocity` before the first `set_dt` is mis-scaled | recorded, not repeated here | repaired on a branch, lands 29 December |
 | flow | the fluid leaks through a plate one cell thick (staggered); collocated grid on 16 ranks or more unresolved | measured; recorded | open |
 | flow | the surface-traction force is wrong on moving bodies with domain walls or implicit advection | recorded, not repeated here | open; the default reaction force is right |
-| coupling | `ResolvedCfdDem` under mpirun: each rank sees its own particles only, no message | read | raises on a branch, lands 29 December |
+| coupling | `ResolvedCfdDem` under mpirun: each rank sees its own particles only, no message | read | refused on main, 29 December |
 | coupling | text of `buoyancy=` is the wrong way round | derived, measured | repaired on main, 28 December |
-| coupling | `CfdDem` reads the gas velocity half a cell away from each grain (all versions): total drag off by up to 1.6 % in small uneven beds, single layers by up to 20 % | measured | repaired on a branch, in test |
-| coupling | `CfdDem` on several ranks: a rank without grains passes old drag values to its neighbor; a bed that ends at an empty block blew up on 2 ranks | measured | repaired on a branch, in test |
+| coupling | `CfdDem` reads the gas velocity half a cell away from each grain (0.2.0 to 1.2.0): total drag off by up to 1.6 % in small uneven beds, single layers by up to 20 %, a bubbling bed 5 % too low | measured | repaired on main, 31 December |
+| coupling | `CfdDem` on several ranks: a rank without grains passes old drag values to its neighbor; a bed that ends at an empty block blew up on 2 ranks | measured | repaired on main, 31 December |
+| coupling | `CfdDem(porous=True)` erases an immersed body set with `set_solid(phi)`, without cut cells (0.3.0 to 1.2.0, with flow 0.4.0 or later): the gas goes through it, no message | measured with the released packages | refused on main, 31 December |
 | amr | one rank, a solid, and an octree origin other than (0,0,0): the pressure solve uses a displaced solid (velocity 1 to 4 % off, or divergence) | measured | repaired on main, 28 December |
 | amr | `set_outer_iterations(n > 1)` on several ranks can hang | measured | repaired on main, 28 December |
 | amr | net momentum created where coarse and fine cells meet | measured | in work |

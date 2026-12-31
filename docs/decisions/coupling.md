@@ -336,3 +336,42 @@ Do not reverse an entry here without recording a new decision that supersedes it
 - rejected: eps_min = 0.25 as a "physical regularisation at random close packing" (true only for sphere mixtures — ellipsoids pack to ε ≈ 0.26, wide bidisperse mixes lower, space-filling shapes → 0 — so it caps the drag of exactly the dense non-spherical beds dem targets); 0.4 (under-predicted dense-bed drag ~3×)
 - why: the floor exists because a trilinear deposit on cells of ~one particle diameter is not a volume filter and can drive a cell's ε towards 0, where the 1/ε³ drag and the 1/ε projection blow up. That is a deposition defect, handled by `smooth_length` (~1.5 d_p), not by a physical bound; the floor only has to keep the 1/ε factors finite. No measured run was found behind the claim that the 0.05 floor "detonated beds" (it first appears in summaries after `dfafc54`, whose message gives only the reasoning; the one recorded blow-up of the period was pure DEM, restitution 0.8 on a resting pile). Matches the 2026-07-10 user directive: clip to [0,1], change the drag law if it misbehaves, don't clamp.
 - supersedes: "Void-fraction floor eps_min = 0.25: a physical regularisation at the random-close-packing limit"
+
+### `CfdDem` gathers the mean of the two faces of a cell, with the weights of the deposit
+- area: coupling
+- source: coupling `7683187`; review of 31 Dec 2026
+- decided: 2026-12-31 (USER, Desk card coupling-gather-land, option A)
+- status: settled
+- decision: flow takes the drag on a face with the mean coefficient of its two cells. The velocity that the drag law sees is therefore the mean of the two
+  faces of each cell, gathered with the weights that deposit the coefficient: the grains get exactly what the gas loses. The placement comes from
+  the class of the solver; `SolverColocated` is taken as it is. At a non-periodic side the ghost holds the cell at the boundary, as the deposit is
+  folded there; flow's own value on the outer face is put back after the exchange, and until the driver has made a step on a block the lower face
+  stands in.
+- rejected: the lower face with cell-center weights (0.2.0 to 1.2.0: gas and grains off by up to 1.6 %); a map shifted by half a cell per component
+  (sharper, but not the counterpart of the deposit); face fluxes weighted with the void fraction (the same reason); a change in core's
+  `trilinearGather` (core does not know where a field lives); the wrapped value of the opposite side as stand-in (1.4375 for 2.9375)
+- known: with the semi-implicit drag the gas pays with its velocity at the end of the step, the grains get that of its start: first order in dt,
+  zero in a steady state; 3e-4 of the weight in a bubbling bed, 4.5 to 7.6 % of the momentum exchanged in a box of grains falling from rest.
+- cost: beds become higher (+5.6 % in the test bed); every earlier number of a staggered `CfdDem` run is out of date.
+- gate: `tests/test_mpi_momentum_exchange.py` (np 1, 2, 4), `tests/test_fluidized_bed.py` (drag against pressure drop, 0.3 %)
+
+### A rank without grains clears its drag fields
+- area: coupling
+- source: coupling `7683187`; review of 31 Dec 2026
+- decided: 2026-12-31 (USER, Desk card coupling-gather-land, option A)
+- status: settled
+- decision: the kernels clear `drag_beta` and `force_*` before they add; a rank that skips them because it owns no grains clears the fields itself, before
+  the reverse exchange.
+- rejected: calling the kernels with no grains (a null device array is refused at the binding)
+- gate: `test_mpi_momentum_exchange.py`, the cases of a neighbor without grains, at rest and moving
+
+### `CfdDem(porous=True)` refuses a body without cut cells
+- area: coupling
+- source: coupling `7683187`; review of 31 Dec 2026
+- decided: 2026-12-31 (USER, Desk card coupling-gather-land, option A)
+- status: settled
+- decision: the volume-averaged gas needs flow's cut-cell pressure operator. The driver installs it, all fluid, only in a box without a body. A body set
+  without it (a cell of flow's field `sdf` below zero, on any rank) raises ValueError on every rank, before anything changes.
+- rejected: installing the operator with the body's own distance (another discretization than the caller asked for, without being told); a warning (the run
+  would go on without the body)
+- gate: `test_a_body_without_cut_cells_is_refused_in_a_porous_gas` (np 1, 2, 4)
