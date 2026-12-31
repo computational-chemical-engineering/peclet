@@ -65,7 +65,7 @@ The numbers in brackets point to the evidence below the table. Full evidence per
 | flow | an outflow on the low side of an axis: the momentum solve ends too early, velocity off by up to 6 % of its largest value (since 0.5.0) | measured | repaired on main, 31 December |
 | flow | a rank with one cell at a wall, inflow or outflow (two cells at a low face with advection, staggered): wrong by up to 50 % (0.3 %) | measured | refused on main, 31 December |
 | flow | `set_velocity_solver("chebyshev")` with implicit advection: wrong velocity or a crash | measured | repaired on main, 31 December |
-| flow | a momentum solve that uses up its iterations: the first steps from rest 11 to 24 % too slow at large time steps, no message | measured | counted on main, 31 December; warning follows |
+| flow | a momentum solve that uses up its iterations: the first steps from rest 11 to 24 % too slow at large time steps, no message | measured | counted, with a warning, on main, 31 December |
 | flow | two or more outer iterations: pressure at block edges one iteration old, a uniform flow varies by up to 7 % | measured | repaired on a branch, in test |
 | flow | collocated grid, momentum advection with a solid or variable density: mirrored flows differ by 0.1 to 5 % | measured | repaired on a branch, in test |
 | flow | VoF at density ratio 1000 in a packing: some starts end in a velocity burst (3 of 30); it starts in a nearly closed gap, away from the outlet | measured | open; limit the growth of the time step to 20 % per step |

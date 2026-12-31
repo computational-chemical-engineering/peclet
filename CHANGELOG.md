@@ -87,8 +87,9 @@ The wheel builds against core v1.8.1 (was v1.3.0).
 
 #### Added
 
-- `diagnostics.num_momentum_capped_solves`: how many momentum solves used up their sweeps, Chebyshev iterations or V-cycles
-  above the tolerance. A read-out, no warning. `last_momentum_residual()` is now set by the Chebyshev solve at its cap too.
+- `diagnostics.num_momentum_capped_solves`: how many momentum solves used up their sweeps, Chebyshev iterations or V-cycles above the tolerance. The first
+  one above max|r|/max|b| = 1e-2 raises a `RuntimeWarning`, once per solver: a steady state is not spoiled, but the velocity of that step is off by about half of
+  the ratio (the first step from rest 11 to 24 % too slow in a test at large time steps). No result changes. `last_momentum_residual()` is now set by the Chebyshev solve at its cap too.
 - Read-only properties `dt`, `rho`, `mu` on `Solver` / `SolverColocated`, in the caller's units.
 - A momentum solve that stops above its tolerance because the residual no longer falls raises one
   `RuntimeWarning` per solver, with that solve's own residual, on every rank at the same point (the default

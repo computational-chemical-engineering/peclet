@@ -5482,15 +5482,14 @@ Do not reverse an entry here without recording a new decision that supersedes it
   and the iteration diverged with a valid interval.
 - guard: ctest `momentum_capped_solves`
 
-### A momentum solve that ends at its cap is counted, not warned about
+### A momentum solve that ends at its cap is counted, and warns once per solver above max|r|/max|b| = 1e-2
 - area: flow (momentum solvers)
-- source: flow `0df8a64`
+- source: flow `0df8a64` (the count), `def4be1` (the warning)
 - decided: 2026-12-30 (USER, Desk card flow-momentum-land, option A)
 - status: settled
-- decision: read-out `diagnostics.num_momentum_capped_solves`; the entry "A stalled momentum solve is reported, the stop rule
-  stays" keeps standing.
+- decision: read-out `diagnostics.num_momentum_capped_solves` for all of them; one RuntimeWarning per solver for the first one above 1e-2, on every
+  rank. The stop rule stays, and so does the entry "A stalled momentum solve is reported, the stop rule stays".
 - measured: a steady drag is right within 6e-7; the first step from rest at mu dt/(rho h^2) of 80 and 800 is 11 and 24 % too slow with red-black sweeps.
-- follows (same card): one warning per solver when a solve ends at its cap with max|r|/max|b| above 1e-2.
 - rejected: a warning at every such solve (64 of 223 test programs, 3 of 15 gallery cases; above 1e-2: 11 and 0); a threshold on the factor above
   the tolerance (depends on the tolerance asked).
-- guard: ctest `momentum_capped_solves`
+- guard: ctests `momentum_capped_solves`, `momentum_stall_warning`

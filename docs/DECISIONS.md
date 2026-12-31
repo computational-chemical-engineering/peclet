@@ -34,7 +34,7 @@ is authoritative.
 - **A MAC face field's HIGH-side domain face is kept across every ghost fill**. **Rejected:** reordering the fill and bcCorrectOutflow (the fill overwrites the plane whatever ran first); restoring outflow faces only (a high-side INFLOW face is   <sub>flow</sub>
 - **A closed domain face is not body surface**. **Rejected:** refusing the traction between domain walls (the flow itself was wrong, the force only showed it); differencing the closed openness (a closed box then   <sub>flow</sub>
 - **A masked solid cell is not a fluid sample**.  <sub>sdf-scene-campaign.md:44</sub>
-- **A momentum solve that ends at its cap is counted, not warned about**. **Rejected:** warning at every such solve (common on red-black sweeps at large dt)  <sub>flow</sub>
+- **A momentum solve that ends at its cap is counted, and warns once per solver above max|r|/max|b| = 1e-2**. **Rejected:** a warning at every such solve (common on red-black sweeps at large dt); a threshold on the factor above the tolerance  <sub>flow</sub>
 - **A pressure-solver change is judged on the divergence contract, not on a per-step divergence ratio**. **Rejected:** the per-step max-norm ratio <= 2 (measures where the last iteration landed, not the projection); a  <sub>flow</sub>
 - **A scalar geometry sample within 1e-9 h of the wall is solid**. **Rejected:** the snap to the fluid side (a one-cell plate would hold gas on both sides in one unknown and leak by diffusion); coupling the  <sub>flow</sub>
 - **A scalar's advective inflow state is the prescribed value, and cOld's ghosts are filled first**. **Rejected:** upwinding the Dirichlet reflection 2v - c_inner (right for diffusion, wrong as an upwind state); changing c's own ghost (breaks the diffusion row); th  <sub>flow</sub>
