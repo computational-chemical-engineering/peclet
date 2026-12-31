@@ -5,8 +5,9 @@ From: docker.io/lumiaifactory/lumi-multitorch:mpich-u24r64f21m43t29-20260319_153
 # peclet suite — AMD GPU container (Kokkos HIP + Serial) for LUMI-G (MI250X, gfx90a).
 #
 # Base = the "mpich" layer of the LUMI AI Factory images (no PyTorch in it): Ubuntu 24.04, ROCm,
-# libfabric with the Slingshot `cxi` provider, and MPICH built with HIP support. So MPI comes from
-# INSIDE the image and no host library is injected.
+# libfabric with the Slingshot `cxi` provider, and MPICH built with HIP support, so the image is complete.
+# On LUMI, containers/lumi-run.sh uses the host's Cray MPICH instead: same results, but the image's MPICH
+# is slow for small messages between GPUs (docs/LUMI.md).
 #
 # THE BASE LINE ABOVE IS THE ONLY THING THAT DEPENDS ON THE STATE OF LUMI: its GPU driver supports only
 # a range of ROCm versions.
@@ -17,7 +18,7 @@ From: docker.io/lumiaifactory/lumi-multitorch:mpich-u24r64f21m43t29-20260319_153
 # Build (no GPU needed at build time):
 #   apptainer build peclet-hip.sif containers/hip.def
 # Run on LUMI: containers/submit/lumi.slurm, or inside an allocation
-#   srun --mpi=pmi2 -n8 --gpus-per-node=8 containers/lumi-run.sh peclet-hip.sif my_run.py
+#   srun -n8 --gpus-per-node=8 containers/lumi-run.sh peclet-hip.sif my_run.py
 # UNTESTED on AMD hardware (docs/LUMI.md).
 # ============================================================================
 
@@ -49,8 +50,14 @@ From: docker.io/lumiaifactory/lumi-multitorch:mpich-u24r64f21m43t29-20260319_153
     tools/bootstrap_deps.sh lumi-hip
 
     PREFIX=/opt/peclet/extern/install/lumi-hip:/opt/rocm
-    # mpi4py from source, so that it links the container's MPICH like the modules below.
-    $PIP --no-binary=mpi4py mpi4py
+    # mpi4py from source, so that it links the container's MPICH like the modules below. Compiled as for
+    # MPI 4.0: the image's MPICH also has the MPI 4.1 functions, LUMI's Cray MPICH 9.0.1 has not, and
+    # containers/lumi-run.sh puts that library in the place of the image's (same ABI, much faster).
+    mkdir /tmp/mpi40
+    sed -E 's/^(#define MPI_SUBVERSION +)[0-9]+/\10/' /usr/include/mpi.h > /tmp/mpi40/mpi.h
+    grep -qE '^#define MPI_SUBVERSION +0$' /tmp/mpi40/mpi.h
+    CFLAGS=-I/tmp/mpi40 $PIP --no-cache-dir --no-binary=mpi4py mpi4py
+    rm -r /tmp/mpi40
 
     # flow / dem / voro / pnm with their distributed (MPI) step, built against the container's MPICH.
     CMAKE_PREFIX_PATH=$PREFIX CXX=hipcc $PIP \
