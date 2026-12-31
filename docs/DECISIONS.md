@@ -24,7 +24,7 @@ is authoritative.
 
 ## flow — Navier-Stokes, IBM, pressure/velocity solve
 
-305 in force, 46 superseded — full text in [`decisions/flow.md`](decisions/flow.md)
+310 in force, 46 superseded — full text in [`decisions/flow.md`](decisions/flow.md)
 
 ### In force
 
@@ -34,6 +34,7 @@ is authoritative.
 - **A MAC face field's HIGH-side domain face is kept across every ghost fill**. **Rejected:** reordering the fill and bcCorrectOutflow (the fill overwrites the plane whatever ran first); restoring outflow faces only (a high-side INFLOW face is   <sub>flow</sub>
 - **A closed domain face is not body surface**. **Rejected:** refusing the traction between domain walls (the flow itself was wrong, the force only showed it); differencing the closed openness (a closed box then   <sub>flow</sub>
 - **A masked solid cell is not a fluid sample**.  <sub>sdf-scene-campaign.md:44</sub>
+- **A momentum solve that ends at its cap is counted, not warned about**. **Rejected:** warning at every such solve (common on red-black sweeps at large dt)  <sub>flow</sub>
 - **A pressure-solver change is judged on the divergence contract, not on a per-step divergence ratio**. **Rejected:** the per-step max-norm ratio <= 2 (measures where the last iteration landed, not the projection); a  <sub>flow</sub>
 - **A scalar geometry sample within 1e-9 h of the wall is solid**. **Rejected:** the snap to the fluid side (a one-cell plate would hold gas on both sides in one unknown and leak by diffusion); coupling the  <sub>flow</sub>
 - **A scalar's advective inflow state is the prescribed value, and cOld's ghosts are filled first**. **Rejected:** upwinding the Dirichlet reflection 2v - c_inner (right for diffusion, wrong as an upwind state); changing c's own ghost (breaks the diffusion row); th  <sub>flow</sub>
@@ -183,6 +184,8 @@ is authoritative.
 - **On device, step() holds no global synchronization; guarded by the ctest device_sync_budget**. **Rejected:** bare Kokkos::fence() or exec-less deep_copy inside step(); an exact pinned count of combined fences (iteration-dependent)  <sub>flow</sub>
 - **On host, the 'direct' bottom FCG's reductions are single-lane in index order (bits independent of T_host and of the thread count)**. **Rejected:** team reductions on host (order depends on the team size)  <sub>flow</sub>
 - **On the collocated variable-density path set_body_force is a mean pressure gradient (face form)**. **Rejected:** f_const at the cell value (periodic hydrostatic box: cell 20.5 after 30 steps at  <sub>flow</sub>
+- **One cell along a periodic axis has no coupling along it in the pressure operator**. **Rejected:** keeping it lagged in the ghosts of the smoother (Chebyshev diverges, NaN); refusing the combination  <sub>flow</sub>
+- **One cell along a periodic axis: the self-coupling goes on the diagonal of the red-black sweeps only**. **Rejected:** the same for the Chebyshev solve and the velocity multigrid (right without it)  <sub>flow</sub>
 - **One-rank benchmarks run without init_mpi; init_mpi at size 1 stays on the distributed path**. **Rejected:** a silent single-rank switch inside init_mpi  <sub>flow</sub>
 - **Only upwind/dissipative advection schemes exist — no central/energy-conserving option**. **Rejected:** central/energy-conserving advection scheme (does not exist)  <sub>channel-dns-isotropic-grid.md:15</sub>
 - **Open boundaries: the colour rules of rung V-BC (inflow flux colour, inletOutlet backflow, outflow 1/rho_f)**. **Rejected:** (1) a geometric PLIC flux from a prescribed ghost band (no usable MYC normal); (2) zero-gradient on  <sub>`set_vof_inflow`,</sub>
@@ -248,6 +251,8 @@ is authoritative.
 - **Steady scalar advection is preconditioned by a V-cycle on the ADVECTIVE surrogate (Amendment A2)**. **Rejected:** the symmetric lumped surrogate for steady advection (preconditioned spread β ≈ Pe_h N/2π; 3-D 13 → 40 → 89 iterations at Pe_h 0 / 0.1 / 0.3 and no con  <sub>flow</sub>
 - **Steady state after acceleration: velocity-residual handover, a 12-block certification budget with an early slow exit, and a stagnation fallback (rev 1 + review R1)**. **Rejected:** requiring plain-march reachability as well (Q18: a plain verification tail costs plain steps exactly where acceleration matters — the dense bed at dt   <sub>flow</sub>
 - **Strict staggered bit-identical guard must be held through every change; AMR must work for both velocity placements or be explicitly scoped**.  <sub>sdflow-octree-amr-next.md:19-20</sub>
+- **The Chebyshev momentum solve never runs with implicit advection**. **Rejected:** running it where its interval is not empty (diverged)  <sub>flow</sub>
+- **Thin blocks at a non-periodic domain face are refused between ranks**. **Rejected:** ghosts from two ranks away; the face before the exchange too; refusing at `init_mpi`; exceptions for the cases that were right  <sub>flow</sub>
 - **TRAP: -DPECLET_FLOW_MREAL_DOUBLE=ON on the cmake command line silently builds float**. **Rejected:** passing -DPECLET_FLOW_MREAL_DOUBLE=ON as a normal cmake cache variable  <sub>defect-correction-campaign.md:45-46</sub>
 - **Telescoping is default on for the pressure MG since 2026-09-02; the velocity solve does not need it**. **Rejected:** telescoping the velocity solve  <sub>momentum-solve-residual-stop.md:18</sub>
 - **Ten-Cate periodic-image bug: periodic images are a union, not independent slabs**. **Rejected:** the earlier CSG-slab-per-image geometry construction (implicitly non-union)  <sub>sdf-scene-campaign.md:131</sub>

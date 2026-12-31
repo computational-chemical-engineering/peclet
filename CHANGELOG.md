@@ -87,6 +87,8 @@ The wheel builds against core v1.8.1 (was v1.3.0).
 
 #### Added
 
+- `diagnostics.num_momentum_capped_solves`: how many momentum solves used up their sweeps, Chebyshev iterations or V-cycles
+  above the tolerance. A read-out, no warning. `last_momentum_residual()` is now set by the Chebyshev solve at its cap too.
 - Read-only properties `dt`, `rho`, `mu` on `Solver` / `SolverColocated`, in the caller's units.
 - A momentum solve that stops above its tolerance because the residual no longer falls raises one
   `RuntimeWarning` per solver, with that solve's own residual, on every rank at the same point (the default
@@ -275,6 +277,30 @@ The wheel builds against core v1.8.1 (was v1.3.0).
 
 #### Fixed
 
+- **Boxes with 1 or 2 cells along a periodic axis.** The ghost cells of the momentum sweeps were left unfilled there: the
+  velocity came out 5 to 50 times too low, at a momentum residual of 1e-11. In every release since 0.1.0; not under MPI with
+  several ranks. With 3 cells or more nothing changes. With ONE cell the red-black sweeps also stopped too early in the first
+  steps at mu dt/(rho h^2) of 20 and more (velocity off by 0.2 to 1 of its final value); they no longer do.
+  (ctest `thin_periodic_box`.)
+- **An outflow on the low side of an axis** (`set_domain_bc("-x", "outflow")`): every momentum solve of the component normal to
+  the face ended early, at a residual of 0.09 to 1; the velocity was off by up to 6e-2. The backflow stabilization did nothing
+  there, and on the collocated grid advection read the wrong velocity on that face. The result is now the mirror image of an
+  outflow on the high side. (ctest `low_side_outflow`.)
+- **A rank with one or two cells at a wall, an inflow or an outflow.** The next rank reads two cells deep, and with ONE cell
+  there it took the second one from behind the face: wrong by 2e-6 to 0.5, mostly without a message, in momentum, scalars and
+  VoF, on both grids. On the staggered grid momentum advection was also wrong with TWO cells at a LOW face (1e-4 to 1e-2 where
+  the flow enters through an outflow; 3e-3 at an inflow whose value changes). `step()`, `advance_scalars()` and `advect_vof()`
+  now raise on every rank and name the axis and the face; use fewer ranks or more cells. The partitioner makes such blocks
+  only on small grids: at most 562 cells per rank in a scan of 70965 partitions. (ctest `one_cell_block_np2`.)
+- **One cell along a periodic axis with variable density, two phases or porous gas gave NaN** with the default pressure solver,
+  without a message. The coupling of that cell to itself is now left out of the pressure operator, where it is zero; at constant
+  density the pressure solve takes 11 iterations instead of about 140. (ctest `thin_periodic_box`.)
+- **`diagnostics.set_velocity_solver("chebyshev")` with implicit advection** gave a wrong velocity (4090 for 4.67 in the second
+  step past a cylinder), without a message, or crashed (endless recursion); it also crashed in a box that is all solid. The
+  red-black sweeps now run there, always. (ctest `momentum_capped_solves`.)
+- **Collocated grid, a wall or an inflow on the low side of an axis:** the momentum solve did not check its residual in the first
+  row of cells there. From rest, an inflow at -x was not seen: the first solve ran to its cap (202 sweeps for 70). Results of
+  such runs move within the tolerance of the momentum solve (one of the 27 reference results, by 4e-10). (ctest `low_side_outflow`.)
 - **Fix (moving bodies between domain walls):** a moving scene instance in a box with closed domain faces (`set_domain_bc(..., "wall")`, free slip, or a face velocity along the wall)
   made these faces move fluid at the speed of the nearest body. In a closed box the flux through every plane was 1.0 U times the cross section where it must be zero, so the **whole flow
   was wrong**, on both grids, also in the released 1.4.0. **Results change** for these runs; without a moving body the flow does not change. The traction
@@ -419,6 +445,16 @@ The wheel builds against core v1.8.1 (was v1.3.0).
   `ca_odd_periodic_mpi`.
 - VoF after a load rebalance (`rebalance_by_weights` / redistribute) with a cut-cell solid or a wetting wall: the advector's
   geometry and wetting buffers kept the old block size, a heap overflow when a rank's block grew (pre-existing; ASan).
+
+#### Known limitations
+
+- **VoF at a large density ratio in a packing:** the gas velocity in nearly closed gaps can show short, high peaks. With a time step that is re-picked every
+  step, by a script or by `step_adaptive`, the peaks can grow without bound (trickle flow at ratio 1000: 3 of 30 starts). Let the time step grow by at most
+  20 % per step (`step_adaptive` has no such limit: call `set_dt` and `step` instead). The limit stops the growth of the peaks, not the peaks themselves;
+  check the largest gas velocity.
+- With two or more outer iterations (`diagnostics.set_outer_iterations`) the pressure at block edges and periodic sides is one iteration old: a flow that
+  should be uniform varies by up to 7 %.
+- Collocated grid, momentum advection with a solid or with variable density: not mirror symmetric (0.1 to 5 %).
 
 ### `peclet-dem`
 

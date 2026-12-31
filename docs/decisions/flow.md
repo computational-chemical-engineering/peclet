@@ -5425,3 +5425,72 @@ Do not reverse an entry here without recording a new decision that supersedes it
 - rejected: refusing the traction between domain walls (the flow itself was wrong, the force only showed it); differencing the closed openness (a closed box then has a flux of 1.0 U A).
 - limit: a closed wall that cuts a body moving into it: the fluid volume changes, a uniform divergence stays; the cut area measured 1.8 times too large.
 - guard: ctests `moving_body_domain_walls`, `moving_body_domain_walls_np2`
+
+### One cell along a periodic axis: the self-coupling goes on the diagonal of the red-black sweeps only
+- area: flow (momentum solvers)
+- source: flow `0df8a64`
+- decided: 2026-12-30 (USER, Desk card flow-momentum-land, option A)
+- status: settled
+- decision: the red-black sweeps solve the same equation with the two self-couplings summed into the diagonal; the stencil is
+  rebuilt before the next step, so no other solver reads the changed one.
+- rejected: the same for the Chebyshev solve and the velocity multigrid. They were right without it, and their results stay
+  bit-identical. (A first trial seemed to make Chebyshev worse. It did not: that solve ends at its cap of 400 at
+  mu dt/(rho h^2) = 500 either way, and only without the change are 1 and 4 cells equally far from the solution.)
+- guard: ctests `thin_periodic_box`, `thin_periodic_box_np2`
+
+### Thin blocks at a non-periodic domain face are refused between ranks
+- area: flow (MPI; momentum, scalars, VoF)
+- source: flow `0df8a64`
+- decided: 2026-12-30 (USER, Desk card flow-momentum-land, option A)
+- status: settled
+- decision: `step()`, `advance_scalars()` and `advect_vof()` raise on every rank, before a field changes, when a rank holds ONE cell
+  at a domain face that is not periodic (either end, both grids, whatever the options), or TWO cells at the LOW end on the
+  staggered grid with momentum advection. Accepted: periodic axes, two cells elsewhere, three cells.
+- evidence: one rank against two, 2 and 3 cells, both ends, 34 geometries with a sphere of radius 1.4 to 2.4 and other options, five
+  pairs of faces. Without VoF everything accepted agrees within 1e-9. Refused cases were off by 2e-6 to 0.5 (one cell) and 7e-5 to 1e-2 (two cells).
+- why two cells fail at the low end only: the normal velocity ON a low face is a row of the block and its face condition is set after the
+  exchange; the neighbour reads it as the projection left it. At the high end both cells are solved rows.
+- not this: VoF with an open face differs between ranks by up to 2e-5 for every cut once the interface is near the outflow (a ghost of the sharp viscous
+  stress beyond the outflow face is not set); repaired separately.
+- how often (partitioner alone, axis taken as non-periodic): sizes 4 to 256 with factors of two, 32240
+  partitions: one cell at an end in 770 (at most 48 cells per rank), two at a low end in 3101 (at most 144). Sizes 3 to 200, mostly not
+  powers of two, 38725 partitions: 5140 (at most 375) and 7453 (at most 562, at 3 x 30 x 200 on 32 ranks). None above 1000 cells per rank.
+  Weighted rebalancing can make such blocks at any size.
+- rejected: filling the ghosts from two ranks away, or setting the face before the exchange too (one more pass in every run on
+  several ranks, for blocks that occur only on small grids); refusing at `init_mpi` (faces and advection are not known there);
+  exceptions for the cases that were right (one cell at a high face, Stokes: right for some geometries, wrong for others).
+- guard: ctest `one_cell_block_np2`
+
+### One cell along a periodic axis has no coupling along it in the pressure operator
+- area: flow (pressure solve)
+- source: flow `0df8a64`
+- decided: 2026-12-30 (USER, Desk card flow-momentum-land, option A)
+- status: settled
+- decision: `CutcellMG::setOpenness` gives that axis the weight 0 on every level, for constant and variable density and porous gas.
+  The openness, the divergence and the velocity correction keep it: they are zero along the axis by themselves.
+- rejected: keeping it lagged in the ghosts of the smoother (no preconditioner: Chebyshev diverges, PCG 192 iterations for 10);
+  refusing the combination.
+- guard: ctests `thin_periodic_box`, `thin_periodic_box_np2`
+
+### The Chebyshev momentum solve never runs with implicit advection
+- area: flow (momentum solvers)
+- source: flow `0df8a64`
+- decided: 2026-12-30 (USER, Desk card flow-momentum-land, option A)
+- status: settled
+- decision: `set_velocity_solver("chebyshev")` stays accepted; with implicit advection the red-black sweeps run, always.
+- rejected: running it where its interval is not empty. The interval is that of real eigenvalues; those of upwind rows are complex,
+  and the iteration diverged with a valid interval.
+- guard: ctest `momentum_capped_solves`
+
+### A momentum solve that ends at its cap is counted, not warned about
+- area: flow (momentum solvers)
+- source: flow `0df8a64`
+- decided: 2026-12-30 (USER, Desk card flow-momentum-land, option A)
+- status: settled
+- decision: read-out `diagnostics.num_momentum_capped_solves`; the entry "A stalled momentum solve is reported, the stop rule
+  stays" keeps standing.
+- measured: a steady drag is right within 6e-7; the first step from rest at mu dt/(rho h^2) of 80 and 800 is 11 and 24 % too slow with red-black sweeps.
+- follows (same card): one warning per solver when a solve ends at its cap with max|r|/max|b| above 1e-2.
+- rejected: a warning at every such solve (64 of 223 test programs, 3 of 15 gallery cases; above 1e-2: 11 and 0); a threshold on the factor above
+  the tolerance (depends on the tolerance asked).
+- guard: ctest `momentum_capped_solves`

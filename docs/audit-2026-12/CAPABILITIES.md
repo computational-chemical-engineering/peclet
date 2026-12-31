@@ -61,6 +61,15 @@ The numbers in brackets point to the evidence below the table. Full evidence per
 | dem | the overlap correction runs away in some dense beds | measured | designed, waits for a signature |
 | flow | force on single bodies that touch | measured | repaired on main, 28 December |
 | flow | implicit drag in cells cut by an immersed wall: -86 to +78 % of the gas velocity there at strong drag | measured against an exact solution | repaired on a branch, lands 29 December |
+| flow | boxes with 1 or 2 cells along a periodic axis, one rank: velocity 5 to 50 times too low (since 0.1.0); one cell with variable density, two phases or porous gas: NaN | measured | repaired on main, 31 December |
+| flow | an outflow on the low side of an axis: the momentum solve ends too early, velocity off by up to 6 % of its largest value (since 0.5.0) | measured | repaired on main, 31 December |
+| flow | a rank with one cell at a wall, inflow or outflow (two cells at a low face with advection, staggered): wrong by up to 50 % (0.3 %) | measured | refused on main, 31 December |
+| flow | `set_velocity_solver("chebyshev")` with implicit advection: wrong velocity or a crash | measured | repaired on main, 31 December |
+| flow | a momentum solve that uses up its iterations: the first steps from rest 11 to 24 % too slow at large time steps, no message | measured | counted on main, 31 December; warning follows |
+| flow | two or more outer iterations: pressure at block edges one iteration old, a uniform flow varies by up to 7 % | measured | repaired on a branch, in test |
+| flow | collocated grid, momentum advection with a solid or variable density: mirrored flows differ by 0.1 to 5 % | measured | repaired on a branch, in test |
+| flow | VoF at density ratio 1000 in a packing: some starts end in a velocity burst (3 of 30); it starts in a nearly closed gap, away from the outlet | measured | open; limit the growth of the time step to 20 % per step |
+| flow | VoF with an open face: 1 and 2 ranks differ by up to 2e-5 near the outflow | measured | cause known, open |
 | flow | without `set_dt` it runs with dt = 50, no message | measured | repaired on a branch, lands 29 December |
 | flow | the velocity multigrid can stop too early without a message (8 of 240 cases, more levels than the default) | measured | a warning on a branch, lands 29 December |
 | flow | after a rebalance with physical units distances to walls are scaled again; moving bodies then give a wrong flow | measured | fixed on a branch (reacting pellets) |
