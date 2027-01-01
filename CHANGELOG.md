@@ -610,6 +610,12 @@ The wheel builds against core v1.8.1 (was v1.3.0).
 
 #### Known limitations
 
+- **Beds of grains of different size or weight, under gravity, with sleeping on (the default), can blow up** (main only, since 29 December 2026; 1.1.0 and older are not
+  affected): in beds of two sizes with a radius ratio of 3.3 speeds of 25 to 84 arose where free fall gives about 7, in 4 of 4 starts. Call `set_sleeping(False)`
+  until this is repaired. Beds of equal grains pass all tests.
+- **Friction at gravity exactly zero:** `step` applies friction to pairs that approach but do not touch yet, in every step again (run in 1.0.0 to 1.1.0; in the code
+  since 0.1.0). The friction impulse of an impact was 0.6 to 6 times the right one; a cooling gas with friction 0.3 had a quarter less energy left. With a gravity of 1e-3
+  and `set_sleeping(False)` sliding impacts are within 4 % of the exact solution. Runs without friction, and `step_hertz`, are not affected.
 - Positions are single precision. `step` is good up to about 1000 diameters from the origin. `step_hertz` needs a displacement per step above 1e-6 of the
   largest coordinate: at the limit a collision is 7 % off, and slower grains stand still.
 - `step_hertz`: the first step of a flat contact is damped too much (0.5 % of the impact speed for a cube landing flat at t_c/530).

@@ -56,6 +56,8 @@ The numbers in brackets point to the evidence below the table. Full evidence per
 | dem | `step`, walls given as a grid: normals 21 degrees off for grains of 10 um; far from the origin grains fall through | measured | repaired on main, 30 December |
 | dem | `step_hertz_mpi` after a rebalance, or after masses, materials or scales are set between calls: momentum 3 to 8 % off, or NaN | measured | repaired on main, 30 December |
 | dem | `set_wall_velocity`, or adding a wall, drops the material id of a wall | measured | repaired on main, 30 December |
+| dem | beds of grains of different size or weight, gravity, sleeping on: speeds of 25 to 84 where free fall gives 7 (main only, since 29 December; in no release) | measured, 4 of 4 starts | open, in work; `set_sleeping(False)` avoids it |
+| dem | friction at gravity exactly zero acts on pairs that do not touch yet: 0.6 to 6 times the right impulse (in the code since 0.1.0) | measured, also in 1.0.0 to 1.1.0 | open, in work; a gravity of 1e-3 gives the right law |
 | dem | `step_hertz` on several ranks: a body with more than 14 contacts to another rank loses springs | read | open |
 | dem | deep beds of cubes keep overlaps of about 0.2 of their size | measured | open |
 | dem | the overlap correction runs away in some dense beds | measured | designed, waits for a signature |
