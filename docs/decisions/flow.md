@@ -5426,7 +5426,77 @@ Do not reverse an entry here without recording a new decision that supersedes it
   The wall flux of the projection, the traction and the two area diagnostics take the area from `BodyWallArea`.
 - rejected: refusing the traction between domain walls (the flow itself was wrong, the force only showed it); differencing the closed openness (a closed box then has a flux of 1.0 U A).
 - limit: a closed wall that cuts a body moving into it: the fluid volume changes, a uniform divergence stays; the cut area measured 1.8 times too large.
+- scope, 2027-01-01: on the collocated grid this removed only the flux through the walls; a moving body is refused there (entry "A moving body on the collocated grid is refused").
 - guard: ctests `moving_body_domain_walls`, `moving_body_domain_walls_np2`
+
+### Outer iterations: what each one reads again, and what stays of the start of the step
+- area: flow (time step)
+- source: flow `5385d7f`; reviews of 31 Dec 2026
+- decided: 2027-01-01 (USER, Desk card flow-outer-land)
+- status: settled
+- decision: each iteration reads the latest velocity, face field, pressure (ghost cells included), implicit advection and backflow
+  operator. Frozen at the start of the step: the time base, rho, mu, body forces, drag, VoF, curvature, phase change, the balanced split
+  of the pressure, and the full viscous stress beyond the Laplacian part (explicit at u^n by its own entry). Porosity: eps^n is replaced
+  after the last iteration.
+- limit: fully implicit only with the incremental pressure. Without it the decay rate still depends on dt (staggered 0.03885 at dt 5, 0.03804 at dt 20).
+  Explicit advection with many iterations can grow without bound (sphere, dt 2: NaN in iteration 39). The tolerance bounds the last change, not the error.
+- a change that is not finite ends the iterations with a warning; it is not convergence.
+- evidence: converged, the decay rate of a vortex between walls is the same at dt 5, 20 and 80 (0.0395467 staggered, 0.0399553 collocated);
+  before, 0.03953, 0.03915, and growth at dt 80.
+- guard: ctests `outer_iterations`, `outer_iterations_np2`
+
+### Closed faces of the collocated face field take no pressure correction
+- area: flow (collocated grid)
+- source: flow `5385d7f`; reviews of 31 Dec 2026
+- decided: 2027-01-01 (USER, Desk card flow-outer-land)
+- status: settled
+- decision: the projection corrects the faces its operator holds (openness > 0; binary openness under the ghost scheme). A closed face keeps
+  the average of the two cell velocities, which momentum advection reads.
+- rejected: pinning the increment of decoupled cells to 0 (as the ghost scheme does): the difference with the fluid cell is then still not a
+  pressure gradient, and depends on the constant of the pressure. OPEN, not chosen: zero velocity on closed faces; see the numbers below.
+- the outflow plane at a high face has its own kernel (`bcCorrectOutflow`), which takes the same openness.
+- effect: steady gauge-exact results move by up to 2.6e-4 in velocity and 7e-5 in pressure drop; ghost steady results do not. A `cutcell=False` scalar under the ghost
+  scheme moves by up to 7e-2.
+- evidence: variation along a cylinder 1e-13 (was 1e-4 to 0.3). Random bed, ghost scheme: divergence after the first step 2.1e-7 (was 3.5e-3).
+- guard: ctests `colocated_advection_symmetry`, `colocated_advection_symmetry_np2`
+
+### A moving body on the collocated grid is refused
+- area: flow (collocated grid, moving geometry)
+- source: flow `5385d7f`; reviews of 31 Dec 2026
+- decided: 2027-01-01 (USER, Desk card flow-outer-land)
+- status: settled
+- decision: `SolverColocated` raises `ValueError` in `set_instance_motion` and `set_scene` for a nonzero velocity, with every scheme, before any state changes; zero velocities are accepted.
+- why: a body that moves with a periodic Stokes flow must give the body at rest plus U. Staggered 1e-11; default scheme 0.7 to more than 1e4 U off, gauge-exact 0.4 to 0.6 U, plain
+  1.1 U, embed 5 U, on 1, 2 and 4 ranks, no convergence at 16, 32, 48 cells. The collocated operators have no wall velocity.
+- rejected: keeping the sliding flat wall (right to 1e-15) or the spinning sphere (0.3 to 0.4 of the surface speed off): a user cannot see where the line is.
+- open: the wall velocity in the collocated face field, flow `doc/collocated_multiphase_solids_plan.md` P3.
+- guard: ctests `moving_body_domain_walls`, `moving_body_domain_walls_np2`
+- also refused: `Solver` with `diagnostics.set_ghost_projection(True)` and a moving body, in either order (3.4 to 9 U off): the closures of that projection hold a wall at rest.
+
+### The face velocities of the ghost projection carry nothing after a change of scheme
+- area: flow (scalars, VoF, ghost projection)
+- source: flow `5385d7f`; reviews of 31 Dec 2026
+- decided: 2027-01-01 (USER, Desk card flow-outer-land)
+- status: settled
+- decision: `project()` marks the face velocities it leaves as those of the ghost projection (beside a solid). Once that projection is off, every transport that starts from the stored
+  face velocities raises `ValueError` on every rank before it changes a field (`refuseGhostFaceField`: `advance_scalars`, `solve_scalar_steady`, `advect_vof`, `advect_vof_blocks`, a step with VoF
+  momentum), until the next projection or a `set_solid`, which sets the velocity to zero. `rebuild_geometry` and a rebalance keep the mark with the velocity.
+- `set_velocity` and `set_state` do not clear it: the face field they average from the cells is not free of divergence either (own velocity written back: 1 becomes 0.69 to 1.26 after the
+  change, and 0.89 to 1.05 in a `'gauge-exact'` flow).
+- not refused: momentum advection of the first step after the change, which reads the old face velocities once, as it reads those of a `set_state`.
+- rejected: a projection inside `set_collocated_scheme` (a setter would change the flow); a test on the measured divergence (its bar depends on the size of the velocity).
+- guard: ctests `ghost_face_field_stale`, `ghost_face_field_stale_np2`
+
+### A scalar without `cutcell=True` next to a solid is refused under the ghost projection
+- area: flow (scalars, ghost projection)
+- source: flow `5385d7f`; reviews of 31 Dec 2026
+- decided: 2027-01-01 (USER, Desk card flow-outer-land)
+- status: settled
+- decision: `ghostScalarPrecheck` raises `ValueError` in `step()`, and `advance_scalars()` does, if the ghost projection acts, a solid is present, the
+  pressure is cut-cell and the fluid moves or is driven (velocity, pressure, body or cell force, superficial velocity not zero).
+- why: the ghost face field is divergence-free only with its closure terms; the scalar's flux has the geometric openness.
+- rejected: allowing flat walls (off by 5e-4 as soon as the flow is not parallel to the wall); the binary openness in the flux (the closure terms stay missing).
+- guard: ctests `ghost_scalar_refused`, `ghost_scalar_refused_np2`
 
 ### One cell along a periodic axis: the self-coupling goes on the diagonal of the red-black sweeps only
 - area: flow (momentum solvers)

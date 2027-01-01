@@ -87,6 +87,8 @@ The wheel builds against core v1.8.1 (was v1.3.0).
 
 #### Added
 
+- `step_adaptive(max_growth=None)`: the time step grows by at most this factor over that of the last step that was made, or of a later `set_dt`; a step that
+  raised does not count. None, the default, changes nothing. (ctest `step_adaptive`.)
 - `diagnostics.num_momentum_capped_solves`: how many momentum solves used up their sweeps, Chebyshev iterations or V-cycles above the tolerance. The first
   one above max|r|/max|b| = 1e-2 raises a `RuntimeWarning`, once per solver: a steady state is not spoiled, but the velocity of that step is off by about half of
   the ratio (the first step from rest 11 to 24 % too slow in a test at large time steps). No result changes. `last_momentum_residual()` is now set by the Chebyshev solve at its cap too.
@@ -135,6 +137,17 @@ The wheel builds against core v1.8.1 (was v1.3.0).
 
 #### Changed
 
+- **`SolverColocated` refuses moving bodies.** `set_instance_motion` and `set_scene` raise `ValueError` for a nonzero velocity. The flow
+  near a moving body was wrong, without a message, with every collocated scheme, on one rank and on several, in 0.5.0 to 1.4.0: off by
+  0.4 to more than 10 000 times the speed of the body with the default scheme, by 0.3 to 0.6 times with `"gauge-exact"`; a finer grid did not help.
+  Use `Solver` (the staggered grid), which is right in the same tests (1e-11). Bodies at rest are not affected. Refused although it was right: a flat
+  wall that slides in its own plane, along the grid. `Solver` with `diagnostics.set_ghost_projection(True)` refuses a moving body too, whichever is set first: the
+  velocity was off by 3.4 to 9 times that of the body. (ctest `moving_body_domain_walls`.)
+- **`SolverColocated` refuses a scalar without `cutcell=True` next to a solid under its default scheme in a periodic box (`"ghost"`)**, and so does
+  `Solver` with `diagnostics.set_ghost_projection`. `step()` and `advance_scalars()` raise `ValueError` before a field changes. Until now a uniform scalar did not stay
+  uniform there, without a message: 1 became 0.70 to 1.24 after 20 steps past a sphere (12 cells across the box; 0.84 to 1.20 with 48); run with the releases 0.5.0 to 1.4.0: 0.70 to 1.23.
+  Use `set_collocated_scheme("gauge-exact")` (then `step()`, if steps were made before), or `Solver`: 1 stays 1 to 1e-13. Not refused: no solid, a fluid at rest without a force, walls or open faces
+  (there the default is `"gauge-exact"`). Refused although it was right: flow parallel to a flat wall. (ctest `ghost_scalar_refused`.)
 - **There is no default time step.** `step()`, `advance_scalars()`, `march_to_steady()`,
   `SteadyStokes.set_region()` and `diagnostics.steady_residual()` raise `RuntimeError` until `set_dt` was called
   (`step_adaptive` sets one). They used to run with dt = 50. A script that relied on it needs `set_dt(50)`.
@@ -278,6 +291,38 @@ The wheel builds against core v1.8.1 (was v1.3.0).
 
 #### Fixed
 
+- **Several outer iterations per step** (`diagnostics.set_outer_iterations(2)` or more; the default is 1). Three faults:
+  - from the second iteration on, the pressure gradient at the edges of the box and between ranks used the pressure of the step
+    before. A flow uniform along z varied along z, typically by 1e-3 to 1e-2 and up to 7e-2, and ranks gave different results; at
+    large time steps a decaying flow could grow. Every release since 0.1.0;
+  - porous continuity lost d(eps)/dt from the second iteration on: the gas did not feel that the porosity changed. Since 0.3.0;
+  - with `set_outer_tolerance`, each rank stopped on its own, and the run hung when they disagreed. Since 0.2.0.
+  Converged, a step is now the fully implicit one, with the incremental pressure (the default). Two warnings: with explicit advection
+  many iterations at a large time step can make the velocity grow without bound (use `set_implicit_advection(True)`); the tolerance
+  bounds the last change, not the error. (ctest `outer_iterations`.)
+- **`set_outer_tolerance` and a velocity that is not finite** (since 0.1.0)**:** a NaN counted as converged, without a message. The iterations now end and
+  `step()` warns, once per solver. (ctest `outer_iterations`.)
+- **Outer iterations that end above `set_outer_tolerance`** (since 0.1.0)**:** `step()` said nothing; it now warns, once per solver, with the last change and the
+  tolerance. The iterations converge on both grids, but beside a solid, and on the collocated grid also between walls, slowly: after 100 of them the first
+  step past a sphere was off by 6e-4 of the velocity (staggered), 3e-3 (collocated, `"ghost"`) and 1e-2 (`"gauge-exact"`). (ctest `outer_iterations`.)
+- **`SolverColocated` with a solid and momentum advection:** the advecting velocity on closed faces held an arbitrary pressure
+  increment. The flow past a cylinder varied along the cylinder, by up to 0.3 of the largest velocity in the first steps with an inflow
+  and an outflow, 0.01 later; 1e-4 to 1e-3 in a channel or a periodic box with the gauge-exact scheme. With the ghost scheme (default
+  for periodic boxes) no variation, but transients at large time steps change by up to 9 %, steady results not (1e-12). Steady results of
+  the gauge-exact scheme move by up to 2.6e-4 of the velocity and 7e-5 of the pressure drop. A `cutcell=False` scalar next to the solid moves
+  by up to 7e-2 under the ghost scheme, also without momentum advection (see the limitations). Since 1.2.0.
+  The closed faces of an outlet, on a low or a high face of the box, also counted as reversed flow in `diagnostics.outflow_backflow()` (48 of 144 for a cylinder
+  across the outlet, now 0) and could print the reversed-flow warning. In that case: low faces since 1.1.0, high faces since 1.4.0 (run with the releases 1.0.0 to 1.4.0).
+  (ctest `colocated_advection_symmetry`.)
+- **Scalars after a change from the scheme `"ghost"`** (the default of `SolverColocated` in a periodic box) **to another one:** `advance_scalars()` and
+  `solve_scalar_steady()` before the next `step()` used the face velocities of the old scheme, without a message, and a uniform scalar did not stay uniform: past
+  a sphere 1 became 0.69 to 1.26 in 20 advances, and 0.72 to 1.27 with `cutcell=True`; `Solver` after `diagnostics.set_ghost_projection(False)` 0.52 to 1.46 and 0.63 to 1.53.
+  They now raise `ValueError` and name the way out: call `step()` once, which gives 1 to 1e-13. So do `advect_vof` (which refused already, with another message) and the first step with
+  `enable_vof_momentum`. Since 0.5.0 (run with the releases 0.5.0 to 1.4.0), with `cutcell=True` since 1.4.0, the first release that has it. (ctest `ghost_face_field_stale`.)
+- **`SolverColocated.set_collocated_scheme("ghost")` after `set_solid`** raised, as it must, but had already changed a chosen `"gauge-exact"` to `"plain"`
+  (the next step past a sphere changed by 8e-3). A refused call now changes nothing. Releases not checked. (ctest `ghost_face_field_stale`.)
+- **Warning of a momentum solve at its cap:** the advice fits the solver: more cycles (`set_velocity_multigrid(True, vcycles=...)`) with the
+  velocity multigrid, not more sweeps. (ctest `momentum_capped_solves`.)
 - **Boxes with 1 or 2 cells along a periodic axis.** The ghost cells of the momentum sweeps were left unfilled there: the
   velocity came out 5 to 50 times too low, at a momentum residual of 1e-11. In every release since 0.1.0; not under MPI with
   several ranks. With 3 cells or more nothing changes. With ONE cell the red-black sweeps also stopped too early in the first
@@ -304,7 +349,8 @@ The wheel builds against core v1.8.1 (was v1.3.0).
   such runs move within the tolerance of the momentum solve (one of the 27 reference results, by 4e-10). (ctest `low_side_outflow`.)
 - **Fix (moving bodies between domain walls):** a moving scene instance in a box with closed domain faces (`set_domain_bc(..., "wall")`, free slip, or a face velocity along the wall)
   made these faces move fluid at the speed of the nearest body. In a closed box the flux through every plane was 1.0 U times the cross section where it must be zero, so the **whole flow
-  was wrong**, on both grids, also in the released 1.4.0. **Results change** for these runs; without a moving body the flow does not change. The traction
+  was wrong**, on the staggered grid, also in the released 1.4.0 (on the collocated grid the repair removed
+  only the flux through the walls; the flow near a moving body stayed wrong, and `SolverColocated` now refuses it). **Results change** for these runs; without a moving body the flow does not change. The traction
   (`diagnostics.hydro_force_torque_traction()`) counted the domain walls as body surface for fixed bodies too, and changes there. Sphere moving in a closed box: traction within
   0.3 % of the same box made as a body in the scene, which is also the workaround for older versions. ctest `moving_body_domain_walls`, also np 2 (flow e55310d).
 - **Fix (collocated two-phase flow with implicit advection):** with variable density the matrix and the right-hand side of the momentum equation used different densities, so the error
@@ -460,12 +506,15 @@ The wheel builds against core v1.8.1 (was v1.3.0).
 #### Known limitations
 
 - **VoF at a large density ratio in a packing:** the gas velocity in nearly closed gaps can show short, high peaks. With a time step that is re-picked every
-  step, by a script or by `step_adaptive`, the peaks can grow without bound (trickle flow at ratio 1000: 3 of 30 starts). Let the time step grow by at most
-  20 % per step (`step_adaptive` has no such limit: call `set_dt` and `step` instead). The limit stops the growth of the peaks, not the peaks themselves;
-  check the largest gas velocity.
-- With two or more outer iterations (`diagnostics.set_outer_iterations`) the pressure at block edges and periodic sides is one iteration old: a flow that
-  should be uniform varies by up to 7 %.
-- Collocated grid, momentum advection with a solid: not mirror symmetric (0.1 to 5 %).
+  step, by a script or by `step_adaptive`, the peaks can grow without bound (trickle flow at ratio 1000: 3 of 30 starts). Use
+  `step_adaptive(max_growth=1.2)`: it stops the growth of the peaks, not the peaks themselves; check the largest gas velocity.
+- **Static contact angle** (`set_contact_angle`): the drop settles at an angle that differs from the one set. Flat wall, set 30, 60, 90, 120, 150 degrees: +0.7,
+  0.0, -1.2, -3.1, -3.8 at density ratio 1; 0.0, -1.2, -1.5, -3.5, -7.0 at ratio 100. Sphere, set 60, 90, 120: +4.5, -2.7, -6.4 at ratio 1. One resolution
+  (24 cells per drop diameter on the wall; sphere of 12 cells radius), staggered grid. (`doc/vof.md` section 6.)
+- A scalar without `cutcell=True` is not transported at all, not even by diffusion, when the solid was set with `cutcell_pressure=False`; on the collocated grid
+  it is not advected after `set_field("u", ...)` on a new geometry, or after `rebuild_geometry`, until the next `step()`. No message.
+- `Solver` with `diagnostics.set_ghost_projection(True)`, a solid and VoF: the liquid fraction is not carried right (smallest value 0.48 instead of 0.86 in the
+  test). No message; leave that option off with VoF.
 
 ### `peclet-dem`
 

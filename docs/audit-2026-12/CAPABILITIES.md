@@ -66,15 +66,25 @@ The numbers in brackets point to the evidence below the table. Full evidence per
 | flow | a rank with one cell at a wall, inflow or outflow (two cells at a low face with advection, staggered): wrong by up to 50 % (0.3 %) | measured | refused on main, 31 December |
 | flow | `set_velocity_solver("chebyshev")` with implicit advection: wrong velocity or a crash | measured | repaired on main, 31 December |
 | flow | a momentum solve that uses up its iterations: the first steps from rest 11 to 24 % too slow at large time steps, no message | measured | counted, with a warning, on main, 31 December |
-| flow | two or more outer iterations: pressure at block edges one iteration old, a uniform flow varies by up to 7 % | measured | repaired on a branch, in test |
-| flow | collocated grid, momentum advection with a solid or variable density: mirrored flows differ by 0.1 to 5 % | measured | repaired on a branch, in test |
-| flow | VoF at density ratio 1000 in a packing: some starts end in a velocity burst (3 of 30); it starts in a nearly closed gap, away from the outlet | measured | open; limit the growth of the time step to 20 % per step |
+| flow | two or more outer iterations: pressure at block edges one iteration old, a uniform flow varies by up to 7 % | measured | repaired on main, 1 January |
+| flow | collocated grid, momentum advection with a solid or variable density: mirrored flows differ by 0.1 to 5 % | measured | repaired on main, 31 December (density) and 1 January (solid) |
+| flow | a body that moves on the collocated grid (since 0.5.0): the flow near it is 0.3 to more than 10 000 times its speed off, no message | measured, also in the releases | refused on main, 1 January |
+| flow | `Solver` with `diagnostics.set_ghost_projection(True)` and a moving body: 3.4 to 9 times its speed off | measured | refused on main, 1 January |
+| flow | default collocated scheme in a periodic box, a scalar without `cutcell=True` next to a solid (since 0.5.0): 1 becomes 0.70 to 1.24 | measured, also in the releases | refused on main, 1 January |
+| flow | scalar advanced after a change of the collocated scheme and before the next step (since 0.5.0): 1 becomes 0.69 to 1.27 | measured, also in the releases | refused on main, 1 January |
+| flow | outer iterations that end above the tolerance, or in NaN, say nothing (since 0.1.0) | measured | a warning on main, 1 January |
+| flow | closed faces of an outlet count as reversed flow (low side since 1.1.0, high side since 1.4.0) | measured | repaired on main, 1 January |
+| flow | a scalar without `cutcell=True` and a solid set with `cutcell_pressure=False`: not transported at all; collocated grid, after `rebuild_geometry` or `set_field("u")`: not advected until a step | measured; read | open |
+| flow | VoF with `diagnostics.set_ghost_projection(True)` and a solid: smallest liquid fraction 0.48 instead of 0.86, no message | measured | open |
+| flow | a velocity that becomes NaN passes for converged in the momentum and pressure solves (periodic box, one outer iteration): no message | measured | open |
+| flow | static contact angle 0 to 7 degrees off the one set, on a sphere up to 6 (since September in the history file only) | measured | open; in `doc/vof.md` |
+| flow | VoF at density ratio 1000 in a packing: some starts end in a velocity burst (3 of 30); it starts in a nearly closed gap, away from the outlet | measured | open; `step_adaptive(max_growth=1.2)` stops the growth |
 | flow | VoF with an open face: 1 and 2 ranks differ by up to 2e-5 near the outflow | measured | cause known, open |
-| flow | without `set_dt` it runs with dt = 50, no message | measured | repaired on a branch, lands 29 December |
-| flow | the velocity multigrid can stop too early without a message (8 of 240 cases, more levels than the default) | measured | a warning on a branch, lands 29 December |
+| flow | without `set_dt` it runs with dt = 50, no message | measured | repaired on main, 29 December |
+| flow | the velocity multigrid can stop too early without a message (8 of 240 cases, more levels than the default) | measured | a warning on main, 29 December |
 | flow | after a rebalance with physical units distances to walls are scaled again; moving bodies then give a wrong flow | measured | fixed on a branch (reacting pellets) |
 | flow | two-phase in 3-D: the admitted time step can let the liquid fraction leave 0..1 (-0.12 in a constructed case) | measured | being studied |
-| flow | `set_velocity` before the first `set_dt` is mis-scaled | recorded, not repeated here | repaired on a branch, lands 29 December |
+| flow | `set_velocity` before the first `set_dt` is mis-scaled | recorded, not repeated here | repaired on main, 29 December |
 | flow | the fluid leaks through a plate one cell thick (staggered); collocated grid on 16 ranks or more unresolved | measured; recorded | open |
 | flow | the surface-traction force is wrong on moving bodies with domain walls or implicit advection | recorded, not repeated here | open; the default reaction force is right |
 | coupling | `ResolvedCfdDem` under mpirun: each rank sees its own particles only, no message | read | refused on main, 29 December |

@@ -24,7 +24,7 @@ is authoritative.
 
 ## flow — Navier-Stokes, IBM, pressure/velocity solve
 
-313 in force, 46 superseded — full text in [`decisions/flow.md`](decisions/flow.md)
+318 in force, 46 superseded — full text in [`decisions/flow.md`](decisions/flow.md)
 
 ### In force
 
@@ -35,8 +35,10 @@ is authoritative.
 - **A closed domain face is not body surface**. **Rejected:** refusing the traction between domain walls (the flow itself was wrong, the force only showed it); differencing the closed openness (a closed box then   <sub>flow</sub>
 - **A masked solid cell is not a fluid sample**.  <sub>sdf-scene-campaign.md:44</sub>
 - **A momentum solve that ends at its cap is counted, and warns once per solver above max|r|/max|b| = 1e-2**. **Rejected:** a warning at every such solve (common on red-black sweeps at large dt); a threshold on the factor above the tolerance  <sub>flow</sub>
+- **A moving body on the collocated grid is refused**. **Rejected:** keeping the sliding flat wall or the spinning sphere  <sub>flow</sub>
 - **A pressure-solver change is judged on the divergence contract, not on a per-step divergence ratio**. **Rejected:** the per-step max-norm ratio <= 2 (measures where the last iteration landed, not the projection); a  <sub>flow</sub>
 - **A scalar geometry sample within 1e-9 h of the wall is solid**. **Rejected:** the snap to the fluid side (a one-cell plate would hold gas on both sides in one unknown and leak by diffusion); coupling the  <sub>flow</sub>
+- **A scalar without `cutcell=True` next to a solid is refused under the ghost projection**. **Rejected:** allowing flat walls; the binary openness in the flux  <sub>flow</sub>
 - **A scalar's advective inflow state is the prescribed value, and cOld's ghosts are filled first**. **Rejected:** upwinding the Dirichlet reflection 2v - c_inner (right for diffusion, wrong as an upwind state); changing c's own ghost (breaks the diffusion row); th  <sub>flow</sub>
 - **A stalled momentum solve is reported, the stop rule stays**. **Rejected:** measuring round-off against max(|b|, |A x|) (hydrostatic balance would warn); counting solves that  <sub>flow</sub>
 - **API/ordering: x-fastest is fixed; PyVista/VTK [x,y,z] + F-contiguous convention**. **Rejected:** order='F' as the user-facing default and [z,y,x] indexing  <sub>suite-distributed-status.md:177-184</sub>
@@ -59,6 +61,7 @@ is authoritative.
 - **Byte-identical gating is unmeasurable for atomic-add paths — gate against the path's own run-to-run spread instead**. **Rejected:** a byte-identical regression gate for atomic-add code paths  <sub>defect-correction-campaign.md:55-57</sub>
 - **C0's gain is unproven on the workstation; the genoa S-3 run decides it**. **Rejected:** reverting C0 on the workstation timing (C1-C4 are built and gated on its order)  <sub>`bubble_column_perf/gate_proj/DECISIONS_PROJ.log`</sub>
 - **CA (event-halving) smoothing ships default ON with an env kill switch**.  <sub>comm-scaling-plan.md:23</sub>
+- **Closed faces of the collocated face field take no pressure correction**. **Rejected:** pinning the increment of decoupled cells to 0  <sub>flow</sub>
 - **CSF force is exact; curvature error is the real budget — improve κ, never the force**. **Rejected:** arithmetic cell-force interpolation (set_csf_mode(1)); improving the force term to chase lower Ca  <sub>vof-campaign.md:430-444</sub>
 - **CUDA wheel dependency name: nvidia-cuda-runtime, not the deprecated -cu13 suffix**. **Rejected:** depending on the `nvidia-cuda-runtime-cu13` package name  <sub>peclet-cuda-wheel-feasible.md:28-30</sub>
 - **Cell-average IBM scheme, not point-value, for Poiseuille validation**. **Rejected:** point-value scheme (ibmFillEntry<0>)  <sub>cuda-kokkos-migration.md:285-287</sub>
@@ -190,6 +193,7 @@ is authoritative.
 - **One-rank benchmarks run without init_mpi; init_mpi at size 1 stays on the distributed path**. **Rejected:** a silent single-rank switch inside init_mpi  <sub>flow</sub>
 - **Only upwind/dissipative advection schemes exist — no central/energy-conserving option**. **Rejected:** central/energy-conserving advection scheme (does not exist)  <sub>channel-dns-isotropic-grid.md:15</sub>
 - **Open boundaries: the colour rules of rung V-BC (inflow flux colour, inletOutlet backflow, outflow 1/rho_f)**. **Rejected:** (1) a geometric PLIC flux from a prescribed ghost band (no usable MYC normal); (2) zero-gradient on  <sub>`set_vof_inflow`,</sub>
+- **Outer iterations: what each one reads again, and what stays of the start of the step**. **Rejected:** a frozen pressure, porosity or stop decision in the later iterations  <sub>flow</sub>
 - **P1 passed: double-diagonal fallback retired as measurably worse, not merely unnecessary**. **Rejected:** the double-diagonal fallback (converges to the float-face operator, not the true one)  <sub>defect-correction-campaign.md:33-38</sub>
 - **PCG selector fixed; Chebyshev stays varRho/porous default (S0/S1 outcome)**. **Rejected:** PCG as the varRho/porous default driver  <sub>vof-campaign.md:172-201</sub>
 - **PV curvature fallback: one team per target cell, canonical-order accumulation (core pvFitTerm / pvFitAccum)**. **Rejected:** a warp reduction of the normal equations (changes the summation order); one team per  <sub>core</sub>
@@ -253,6 +257,7 @@ is authoritative.
 - **Steady state after acceleration: velocity-residual handover, a 12-block certification budget with an early slow exit, and a stagnation fallback (rev 1 + review R1)**. **Rejected:** requiring plain-march reachability as well (Q18: a plain verification tail costs plain steps exactly where acceleration matters — the dense bed at dt   <sub>flow</sub>
 - **Strict staggered bit-identical guard must be held through every change; AMR must work for both velocity placements or be explicitly scoped**.  <sub>sdflow-octree-amr-next.md:19-20</sub>
 - **The Chebyshev momentum solve never runs with implicit advection**. **Rejected:** running it where its interval is not empty (diverged)  <sub>flow</sub>
+- **The face velocities of the ghost projection carry nothing after a change of scheme**. **Rejected:** a projection inside `set_collocated_scheme`; a test on the measured divergence  <sub>flow</sub>
 - **Thin blocks at a non-periodic domain face are refused between ranks**. **Rejected:** ghosts from two ranks away; the face before the exchange too; refusing at `init_mpi`; exceptions for the cases that were right  <sub>flow</sub>
 - **TRAP: -DPECLET_FLOW_MREAL_DOUBLE=ON on the cmake command line silently builds float**. **Rejected:** passing -DPECLET_FLOW_MREAL_DOUBLE=ON as a normal cmake cache variable  <sub>defect-correction-campaign.md:45-46</sub>
 - **Telescoping is default on for the pressure MG since 2026-09-02; the velocity solve does not need it**. **Rejected:** telescoping the velocity solve  <sub>momentum-solve-residual-stop.md:18</sub>
