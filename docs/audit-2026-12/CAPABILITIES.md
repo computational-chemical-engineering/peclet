@@ -56,9 +56,11 @@ The numbers in brackets point to the evidence below the table. Full evidence per
 | dem | `step`, walls given as a grid: normals 21 degrees off for grains of 10 um; far from the origin grains fall through | measured | repaired on main, 30 December |
 | dem | `step_hertz_mpi` after a rebalance, or after masses, materials or scales are set between calls: momentum 3 to 8 % off, or NaN | measured | repaired on main, 30 December |
 | dem | `set_wall_velocity`, or adding a wall, drops the material id of a wall | measured | repaired on main, 30 December |
-| dem | beds under gravity, sleeping on, with grains of very different size or weight (1.1.0: radius ratio above 2, weight factor 3 and more; 1.0.x: above 3.3 and 3; main: from 3.3): grains pressed into each other, blow-ups from a ratio of 4.5 (main 3.3) | measured in 1.0.0 to 1.1.0 and on main | repair on a branch, reviewed; `set_sleeping(False)` or `step_hertz` |
+| dem | beds under gravity, sleeping on, with grains of very different size or weight (1.1.0: radius ratio above 2, 3 times the weight; 1.0.x: above 3.3 and 3 times): grains pressed into each other, blow-ups | measured in 1.0.0 to 1.1.0 | repaired on main, 1 January, up to a radius ratio of 4.5 and 70 times the weight |
+| dem | the same at a radius ratio of 5 (one bed of 4 blows up) and 100 times the weight | measured | open, a design is in work; `step_hertz` is right |
+| dem | beds of grains of different weight without friction do not come to rest, from a mass ratio of 3 on; cubes of two sizes can fall asleep while overlapping by 0.08 | measured | open |
 | dem | friction at gravity exactly zero acts on pairs that do not touch yet: 0.6 to 6 times the right impulse (in the code since 0.1.0) | measured, also in 1.0.0 to 1.1.0 | open, in work; a gravity of 1e-3 gives the right law |
-| dem | `step_hertz` on several ranks: a body with more than 14 contacts to another rank loses springs | read | open |
+| dem | a body that changes ranks took at most 14 contacts along, and `step_mpi` dropped those without an impulse (since 0.4.0): force 0.19, torque 1.4, momentum 1.8e-2 off with 24 small grains on a large one | measured | repaired on main, 1 January |
 | dem | deep beds of cubes keep overlaps of about 0.2 of their size | measured | open |
 | dem | the overlap correction runs away in some dense beds | measured | designed, waits for a signature |
 | flow | force on single bodies that touch | measured | repaired on main, 28 December |

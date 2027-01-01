@@ -400,7 +400,7 @@ is authoritative.
 
 ## dem — XPBD, contacts, packing
 
-119 in force, 7 superseded — full text in [`decisions/dem.md`](decisions/dem.md)
+122 in force, 7 superseded — full text in [`decisions/dem.md`](decisions/dem.md)
 
 ### In force
 
@@ -409,9 +409,11 @@ is authoritative.
 - **A body updated in several places is solved through copies: mass splitting for projection-form updates, exclusive holding for the one-shot restitution sweep**. **Rejected:** raw ghost-increment sums for the one-shot (tri e=0.8 KE 0.333 -> 0.555); mass  <sub>dem/docs/contact_solve_framework.md;</sub>
 - **A multilevel coarse vertex carries the mass of its folded copies, a*m/k**. **Rejected:** solve-view masses (non-conservative at a folded hub); fold after the coarse cycle  <sub>dem/docs/contact_solve_framework.md</sub>
 - **A periodic self-image contact is owned outright when its twin image is absent**. **Rejected:** the unconditional lower-gid rule for self-image pairs  <sub>dem/docs/contact_solve_framework.md</sub>
+- **A sleeper's inverse mass and inverse inertia are scaled together**. **Rejected:** the mass alone  <sub>dem</sub>
 - **Acceptance bar for solver-internals changes is run-scatter parity + gated defaults, not bit-identity**. **Rejected:** bit-identity as the acceptance bar  <sub>dem-sweep-efficiency-plan.md:246</sub>
 - **Adaptive multilevel stop uses the quasi-static (QS) residual, not the full fine residual or coarse-only**. **Rejected:** gating the adaptive stop on the full fine residual (over-converges flowing scenes); gating on coarse-only residual (statics degrade)  <sub>dem-multilevel-contact-solver.md:27</sub>
 - **An analytic non-spherical shape's baseRadius is its circumscribed radius**. **Rejected:** the geometric radius (end and corner contacts invisible to the broad phase and the band)  <sub>dem/docs/contact_physics_followups.md</sub>
+- **At a migration every kept contact travels with the body, any number of them**. **Rejected:** a fixed number per body; dropping pairs without an impulse  <sub>dem</sub>
 - **Ballistic gates compare the summed normal speed with the threshold times |Nsum|, on walls too**. **Rejected:** the bare speed 8 g dt (a face contact of n points counted as ballistic at 1/n of the intended speed); leaving wall manifolds  <sub>dem</sub>
 - **Blanket persistent-contact e=0 is rejected; restitution is one-sided-only when grounded and not rising**. **Rejected:** blanket persistent-contact e=0 for all persistent contacts  <sub>packing-velocity-position-split.md:17</sub>
 - **Body-body friction accumulates normal impulse across velocity-solve iterations; plane/wall uses one-shot post-gravity load**. **Rejected:** a velocity-approach-only proxy for body-body; accumulating normal impulse for plane/wall contacts  <sub>packing-velocity-position-split.md:45</sub>
@@ -489,6 +491,7 @@ is authoritative.
 - **The gravity velocity solve takes every closed pair, not only those predicted to overlap**. **Rejected:** only pairs predicted to overlap (deep beds crushed); a margin on the predicted gap alone; dropping the impulse of a pair that flies apart  <sub>dem/docs/deep_beds.md</sub>
 - **The MPI velocity/position solve reuses the single-GPU driver via a Hooks template, not a separate implementation**. **Rejected:** a rank-local adaptive-stop break under MPI  <sub>dem-mpi-solver-port-plan.md:15</sub>
 - **The Moreau e = 1 energy gate runs at dt = 1e-4**. **Rejected:** widening the bound to 2e-4 at dt = 1e-2 (would hide a real law defect of that size)  <sub>session</sub>
+- **The one-sided pass never pushes a sleeper**. **Rejected:** waking or cold-starting the pairs of sleepers; a cap on the speed  <sub>dem</sub>
 - **The overlap projection is over-relaxed only without gravity** (1 with gravity, 1.5 without). **Rejected:** 1.5 with gravity (deep beds crushed in hard cases); 1.3; 1.5 with the last sweeps at 1  <sub>dem/docs/deep_beds.md</sub>
 - **The PGS restitution target is Moreau's: -e u- on every closed contact above the resting threshold**. **Rejected:** Newton's target (creates energy); the sequential event one-shot + support solve (large implementation, the architect's option S); a user-facing A/B sw  <sub>USER</sub>
 - **The adaptive stop of a phase with copies includes the consensus correction**. **Rejected:** gate relaxation to the plateau value; a stop on the fine residual alone  <sub>dem/docs/contact_solve_framework.md</sub>

@@ -580,6 +580,25 @@ The wheel builds against core v1.8.1 (was v1.3.0).
 
 #### Fixed
 
+- **`step_mpi` / `step_hertz_mpi`: a body with more than 14 contacts lost the rest when bodies were handed to new ranks** (`rebalance`,
+  `migrate_to_weights`, or a body anywhere that drifted out of its block), if the other bodies of those contacts were on another rank.
+  The body itself need not move. In all versions since 0.4.0. `step_hertz_mpi`: the large body lost tangential springs that the small ones
+  kept; with 24 small spheres on a large one the velocities were off by 0.08 and the momentum by 3e-2 of the sum of |m v|. `step_mpi`:
+  these contacts started from zero, speeds off by 0.12 (momentum was kept). Every contact now goes along. Runs on one rank, and runs
+  without such a body, are unchanged bit for bit.
+- **A sleeping particle is now heavy to turn as well as to push.** `immovable_frac` scaled the inverse mass of a sleeper in the solve, not
+  its inverse inertia, so a sleeper turned along under friction.
+  Results of `step` with sleeping on (the default) change slightly; without sleeping nothing changes.
+- **`step_mpi`: a migration dropped every contact whose last impulse was zero** (`rebalance`, `migrate_to_weights`, a drift). Such a
+  contact came back as a new one, without the stabilization of a lasting contact: speeds in a collapsing bed 0.15 to 0.18 off. Now a
+  migration inside the blocks changes nothing, bit for bit (one thread per rank; with more, two equal runs differ anyway).
+- **`step` with sleeping on (the default): beds of grains of very different size or weight blew up, or the heavy grains were pressed into the others.** In every release
+  since 0.5.0 by the code (run in 1.0.0 to 1.1.0): 1.1.0 from a radius ratio of 2.5 or 3 times the weight on, 1.0.x above 3.3 and 3 times, blow-ups from a radius ratio of 4.5 (1.1.0), 5 (1.0.x); on main from 29 December 2026 to 1 January already at a radius ratio of 3.3. A
+  sleeper counts as 100 times heavier in the solve. The one-sided stabilization pass pushed it against an awake grain below, held for that moment; the impulse stayed with the
+  contact, and the next step gave it to the light awake grain as well. A sleeper is no longer pushed one-sidedly. The same slip was behind the NaN with
+  `set_sleeping(immovable_frac=0)` and the blow-up of beds of equal grains with a small fraction. **Now right, with friction, up to a radius ratio of 4.5 and up to 70 times the
+  weight (4 starts each); at a radius ratio of 5 one bed of 4 still blows up (17 times the speed of free fall), and at 100 times the weight single grains can leave the box**
+  (`docs/deep_beds.md`). Without friction beds of different weights do not come to rest, as before.
 - **`step_hertz` / `step_hertz_mpi` in calls of 16 steps or fewer never renewed the list of candidate pairs and walls** (since 0.4.0). Grains that
   were not neighbors in the first step passed through each other and through the floor (360 grains settling: overlap 0.97 of a diameter with calls
   of 1 or 10 steps, 0.004 with 100). `n` calls of one step now do exactly what one call of `n` steps does.
@@ -629,16 +648,10 @@ The wheel builds against core v1.8.1 (was v1.3.0).
 
 #### Known limitations
 
-- **Beds of grains of very different size or weight, under gravity, with `step` and sleeping on (the default): every release** (run in 1.0.0 to 1.1.0) **and main.** (Corrected
-  on 1 January 2027: the first version of this entry said that 1.1.0 and older are not affected. That was wrong.) Beds of 5 to 10 layers, two sizes of equal density, or 20 %
-  of the grains heavier; overlaps in diameters of a large grain:
-  - 1.1.0: right up to a radius ratio of 2; at 2.5 to 4 overlaps of 0.03 to 0.12; from 4.5 on grains shoot out of the resting bed, at up to 26 times the speed of free fall.
-    Heavier grains: overlaps of 0.05 to 0.09 at 3 times the weight, 0.10 to 0.17 at 5 times, from 10 times on up to 0.96, some grains leave the box.
-  - 1.0.0 to 1.0.2: right up to a radius ratio of 3.3 and 3 times the weight; at a radius ratio of 5 blow-ups (up to 43 times free fall; not measured between 3.3 and 5); overlaps of up to
-    0.08 at 5 times the weight, 0.15 at 10 and 20, 0.3 at 30, 0.99 at 100 times, there with grains thrown out.
-  - main (since 29 December): blow-ups from a radius ratio of 3.3 on (4 of 4 starts).
-  - With `set_sleeping(False)` no bed blew up; overlaps below 0.02 for two sizes up to a radius ratio of 5, below 0.05 up to 10 times the weight (1.1.0) or 100 times (1.0.x).
-    The grains keep moving a little, as in a bed of equal grains. `step_hertz` gives sound beds beyond that.
+- **Beds of grains of very different weight:** with friction and sleeping on right up to a radius ratio of 4.5 and 70 times the weight (4 starts each). **At a radius ratio of 5 one
+  bed of 4 still blows up** (17 times the speed of free fall), at 100 times the weight single grains can leave the box. Use `step_hertz` there. With sleeping off such beds do not
+  blow up, but do not come to rest from about 30 times the weight on. Without friction beds of different weights do not come to rest from a mass ratio of 3 on (0.05 is enough).
+  Cubes of two sizes can fall asleep while they overlap by 0.08 to 0.09 of the large one. (`dem/docs/deep_beds.md`.)
 - **Friction at gravity exactly zero:** `step` applies friction to pairs that approach but do not touch yet, in every step again (run in 1.0.0 to 1.1.0; in the code
   since 0.1.0). The friction impulse of an impact was 0.6 to 6 times the right one; a cooling gas with friction 0.3 had a quarter less energy left. With a gravity of 1e-3
   and `set_sleeping(False)` sliding impacts are within 4 % of the exact solution. Runs without friction, and `step_hertz`, are not affected.

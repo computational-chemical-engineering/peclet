@@ -794,6 +794,8 @@ Do not reverse an entry here without recording a new decision that supersedes it
     still fully excluded (the speed win is intact).
 - rejected: exactly-zero inverse mass for sleepers (invMass=0) — "made EXACTLY immovable"; an earlier attempted fix ("overload-wake rule d + sleep-overlap gate via a per-body bodyMaxPen") which did NOT fix it and was REMOVED
 - why: exact immovability "let a wedged awake body's PGS normal impulse diverge -> friction cone ejection -> NaN, even at N=720"
+- corrected 2027-01-01: the decision stands, the reason was wrong. There is no divergence between two rigid constraints: it was the one-sided pass pushing a sleeper (entry "The one-sided pass
+  never pushes a sleeper"). Before that repair beds of equal grains blew up at 1e-6 in 24 of 24, at 1e-4 in 22, at 1e-3 in 4; since then in none, at 0 neither.
 
 ### Sleeping default flipped ON
 - area: dem
@@ -1817,3 +1819,33 @@ PSOR would have a unique least-displacement fixed point and legitimate over-rela
   the origin: grains fell through; never released); over one cell, as `step_hertz` has it (smoother on round walls, 0.01 instead of 1.1 degree,
   but in a corner of one wall grid grains are pushed off up to 1.2 d from the side wall instead of 0.9).
 - gate: ctest `wall_gradient`, `tests/python/test_far_from_origin.py`
+
+### The one-sided pass never pushes a sleeper
+- area: dem
+- source: dem `13c8b33`; `dem/docs/deep_beds.md`; reviews of 1 Jan 2027
+- decided: 2027-01-01 (USER, Desk card dem-sleep4-land, option A)
+- status: settled
+- decision: in the one-sided stabilization pass a sleeper may be the held side, never the pushed one; a pair whose upper grain sleeps stays symmetric (`computeSideFlags`).
+- rejected: waking or cold-starting the pairs of sleepers (throws the true load away); a cap on the speed (hides it); no one-sided push near sleepers at all.
+- why: the sleeper has the mass m / `immovable_frac`, so the impulse that stops it against a held grain is that many times too large; its motion is discarded, the impulse stays in the pair
+  ledger and the next warm start gives it to the light awake grain. Measured: pair impulse 0.018 -> 71 in one step, then 2709 m/s.
+- limit: radius ratio 5 and 100 times the weight (two more sources in the pass, open).
+- gate: `tests/python/test_mixed_beds.py`, `test_ballistic_gate`
+
+### A sleeper's inverse mass and inverse inertia are scaled together
+- area: dem
+- source: dem `13c8b33`; `dem/docs/deep_beds.md`; reviews of 1 Jan 2027
+- decided: 2027-01-01 (USER, Desk card dem-sleep4-land, option A)
+- status: settled
+- decision: `immovable_frac` multiplies both in the solve.
+- rejected: the mass alone (a sleeper turns along under friction, slip left 0.42 instead of below 0.03).
+- gate: `test_a_sleeper_does_not_turn_under_friction`, `test_column_comes_to_rest[0.0]`
+
+### At a migration every kept contact travels with the body, any number of them
+- area: dem
+- source: dem `13c8b33`; `dem/docs/deep_beds.md`; reviews of 1 Jan 2027
+- decided: 2027-01-01 (USER, Desk card dem-sleep4-land, option A)
+- status: settled
+- decision: the kept state of a pair (springs, patch stiffness, warm start, restitution bank) travels beside the bodies, also with an impulse of zero.
+- rejected: a fixed number per body (14, from equal spheres: the loss was silent and on one side only); dropping pairs without an impulse (they come back as new contacts).
+- gate: `tests/python/mpi/test_hertz_history_mpi.py`
