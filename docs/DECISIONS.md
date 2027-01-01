@@ -24,7 +24,7 @@ is authoritative.
 
 ## flow — Navier-Stokes, IBM, pressure/velocity solve
 
-318 in force, 46 superseded — full text in [`decisions/flow.md`](decisions/flow.md)
+320 in force, 46 superseded — full text in [`decisions/flow.md`](decisions/flow.md)
 
 ### In force
 
@@ -41,6 +41,7 @@ is authoritative.
 - **A scalar without `cutcell=True` next to a solid is refused under the ghost projection**. **Rejected:** allowing flat walls; the binary openness in the flux  <sub>flow</sub>
 - **A scalar's advective inflow state is the prescribed value, and cOld's ghosts are filled first**. **Rejected:** upwinding the Dirichlet reflection 2v - c_inner (right for diffusion, wrong as an upwind state); changing c's own ghost (breaks the diffusion row); th  <sub>flow</sub>
 - **A stalled momentum solve is reported, the stop rule stays**. **Rejected:** measuring round-off against max(|b|, |A x|) (hydrostatic balance would warn); counting solves that  <sub>flow</sub>
+- **A transport that cannot be right is refused at the head of the step**. **Rejected:** building the openness where no projection runs; naming `set_velocity` as a way out  <sub>flow</sub>
 - **API/ordering: x-fastest is fixed; PyVista/VTK [x,y,z] + F-contiguous convention**. **Rejected:** order='F' as the user-facing default and [z,y,x] indexing  <sub>suite-distributed-status.md:177-184</sub>
 - **Agglomerated redundant coarse solve deferred pending multi-rank hardware**. **Rejected:** shipping the agglomerated coarse solve untested at np<=4  <sub>suite-distributed-status.md:296-299</sub>
 - **Agglomerated/"auto" bottom solve default is gated to the singular (mean-removed) path only, not enabled universally**. **Rejected:** enabling "auto" bottom solve on Dirichlet-anchored/outflow operators  <sub>agglomerated-bottom-ibm-fix.md:45</sub>
@@ -258,6 +259,7 @@ is authoritative.
 - **Strict staggered bit-identical guard must be held through every change; AMR must work for both velocity placements or be explicitly scoped**.  <sub>sdflow-octree-amr-next.md:19-20</sub>
 - **The Chebyshev momentum solve never runs with implicit advection**. **Rejected:** running it where its interval is not empty (diverged)  <sub>flow</sub>
 - **The face velocities of the ghost projection carry nothing after a change of scheme**. **Rejected:** a projection inside `set_collocated_scheme`; a test on the measured divergence  <sub>flow</sub>
+- **The max norm of a residual is infinite if one value is not a number**. **Rejected:** only max|b| made infinite (every residual then meets the tolerance); a second pass over the field  <sub>flow</sub>
 - **Thin blocks at a non-periodic domain face are refused between ranks**. **Rejected:** ghosts from two ranks away; the face before the exchange too; refusing at `init_mpi`; exceptions for the cases that were right  <sub>flow</sub>
 - **TRAP: -DPECLET_FLOW_MREAL_DOUBLE=ON on the cmake command line silently builds float**. **Rejected:** passing -DPECLET_FLOW_MREAL_DOUBLE=ON as a normal cmake cache variable  <sub>defect-correction-campaign.md:45-46</sub>
 - **Telescoping is default on for the pressure MG since 2026-09-02; the velocity solve does not need it**. **Rejected:** telescoping the velocity solve  <sub>momentum-solve-residual-stop.md:18</sub>

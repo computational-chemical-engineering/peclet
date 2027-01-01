@@ -76,9 +76,16 @@ The numbers in brackets point to the evidence below the table. Full evidence per
 | flow | scalar advanced after a change of the collocated scheme and before the next step (since 0.5.0): 1 becomes 0.69 to 1.27 | measured, also in the releases | refused on main, 1 January |
 | flow | outer iterations that end above the tolerance, or in NaN, say nothing (since 0.1.0) | measured | a warning on main, 1 January |
 | flow | closed faces of an outlet count as reversed flow (low side since 1.1.0, high side since 1.4.0) | measured | repaired on main, 1 January |
-| flow | a scalar without `cutcell=True` and a solid set with `cutcell_pressure=False`: not transported at all; collocated grid, after `rebuild_geometry` or `set_field("u")`: not advected until a step | measured; read | open |
-| flow | VoF with `diagnostics.set_ghost_projection(True)` and a solid: smallest liquid fraction 0.48 instead of 0.86, no message | measured | open |
-| flow | a velocity that becomes NaN passes for converged in the momentum and pressure solves (periodic box, one outer iteration): no message | measured | open |
+| flow | a scalar without `cutcell=True` and a solid set with `cutcell_pressure=False`, or no geometry (since 0.3.0): not transported at all; collocated grid, after `rebuild_geometry` or `set_field("u")`: not advected until a step | measured, also in the releases | refused on main, 1 January |
+| flow | VoF with `diagnostics.set_ghost_projection(True)` and a solid (since 0.5.0): smallest liquid fraction 0.48 instead of 0.86 | measured, also in the releases | refused on main, 1 January |
+| flow | porous continuity switched on after the solid, with the same option (since 0.5.0): velocity 1e45 and more in 20 steps | measured, also in the releases | refused on main, 1 January |
+| flow | a velocity that becomes NaN passes for converged in the momentum and pressure solves (since 0.5.0) | measured, also in the releases | a warning on main, 1 January |
+| flow | block markers enabled in a box without a solid, then `set_solid`: the solid is ignored by the liquid, whose volume grows by 0.3 % in 20 steps (without the solid first, `enable_vof_blocks` refuses) | measured | open |
+| flow | phase change enabled in a box without a solid, then `set_solid`: runs without a message (the other order is refused) | measured that it runs, result not judged | open |
+| flow | collocated grid, `set_velocity`, `set_state` or (several ranks) a rebalance, followed by `advance_scalars()` without a step: averaged face velocities, a uniform 1 becomes 0.64 to 1.27, after a rebalance 0.92 to 1.07 (since 0.5.0) | measured, also in the releases | open |
+| flow | collocated grid, `set_field("u", ...)` after steps: `advance_scalars()` still uses the face velocities of the last step | measured, also in the releases | open |
+| flow | a NaN in a scalar gives no message (without `cutcell=True` it fills the box in a few steps) | measured | open |
+| flow | a cut-cell scalar under the ghost projection, and VoF on the collocated grid with a solid set later, are refused only at the end of `step()`, after velocity and pressure changed | measured | open |
 | flow | static contact angle 0 to 7 degrees off the one set, on a sphere up to 6 (since September in the history file only) | measured | open; in `doc/vof.md` |
 | flow | VoF at density ratio 1000 in a packing: some starts end in a velocity burst (3 of 30); it starts in a nearly closed gap, away from the outlet | measured | open; `step_adaptive(max_growth=1.2)` stops the growth |
 | flow | VoF with an open face: 1 and 2 ranks differ by up to 2e-5 near the outflow | measured | cause known, open |

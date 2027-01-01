@@ -5498,6 +5498,31 @@ Do not reverse an entry here without recording a new decision that supersedes it
 - rejected: allowing flat walls (off by 5e-4 as soon as the flow is not parallel to the wall); the binary openness in the flux (the closure terms stay missing).
 - guard: ctests `ghost_scalar_refused`, `ghost_scalar_refused_np2`
 
+### A transport that cannot be right is refused at the head of the step
+- area: flow, scalars and VoF
+- source: flow `bf6b9e6`; review of 1 Jan 2027
+- decided: 2027-01-01 (USER, Desk card flow-silent3-land, option A)
+- status: settled
+- decision: VoF beside a solid under the ghost projection, and a scalar without `cutcell=True` without openness or without projected face velocities, raise before a
+  field changes, on every rank. At rest and without a solid VoF is right and allowed.
+- rejected: building the openness for `cutcell_pressure=False`: no projection runs there, so its velocity is not free of divergence and a uniform scalar would not
+  stay uniform; naming `set_state` / `set_velocity` as a way out (averaged face velocities); weighting the liquid flux with the binary openness (it lacks the
+  closure terms).
+- reason: a uniform field must stay uniform, and a wrong result without a message is worse than an error.
+- guard: ctests `ghost_vof_refused`, `scalar_not_transported` (np 1 and 2)
+
+### The max norm of a residual is infinite if one value is not a number
+- area: flow, momentum and pressure solves
+- source: flow `bf6b9e6`; review of 1 Jan 2027
+- decided: 2027-01-01 (USER, Desk card flow-silent3-land, option A)
+- status: settled
+- decision: every reduction of max|r| goes through `raiseMax` (`src/max_norm.hpp`); a start residual that is not finite fails the solve at once, with no correction.
+  One warning per solver, an exception under `set_pressure_strict(True)` with the cut-cell pressure. The norm of the right-hand side that scales the stop keeps dropping NaN: it also covers
+  the cells inside a solid, where a NaN is no fault.
+- rejected: only max|b| made infinite: with an infinite scale every residual meets the tolerance, and the solve is converged again, silently; a separate test for
+  NaN (a second pass over the field).
+- guard: ctest `not_finite` (np 1 and 2)
+
 ### One cell along a periodic axis: the self-coupling goes on the diagonal of the red-black sweeps only
 - area: flow (momentum solvers)
 - source: flow `0df8a64`

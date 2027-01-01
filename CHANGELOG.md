@@ -137,6 +137,22 @@ The wheel builds against core v1.8.1 (was v1.3.0).
 
 #### Changed
 
+- **VoF beside a solid with `diagnostics.set_ghost_projection(True)` is refused** in a moving fluid (`step()`, `step_adaptive()`, `advect_vof()`,
+  `advect_vof_blocks()`: ValueError). The liquid was carried with face velocities that are not free of divergence: in a box full of liquid the smallest volume
+  fraction past a sphere was 0.48 after 20 steps, 0.86 without the option, without a message. The way out is `diagnostics.set_ghost_projection(False)`, then
+  `step()`. In the releases 0.5.0 to 1.4.0 that way is not open after the solid was set (`step()` stops at a large CFL number): do not switch the option on there. (ctest `ghost_vof_refused`.)
+- **`set_porous_continuity(True)` after the geometry, with the same option, is refused** at the head of `step()` (RuntimeError). It ran on, to a velocity of
+  1e45 and more in 20 steps. Releases 0.5.0 to 1.4.0. Without a solid it was right, and is refused all the same, as the other order already was. Variable density and `set_pressure_chebyshev(True)` after the geometry raised already, but only after the
+  velocity had changed; they raise before it now, also for the default scheme of `SolverColocated`. (ctest `ghost_vof_refused`.)
+- **A scalar without `cutcell=True` that nothing would transport is refused** (RuntimeError):
+  - after `set_solid(..., cutcell_pressure=False)`, or without any geometry, it was neither advected nor diffused, on both grids (since 0.3.0 by the code; run with
+    0.5.0, 1.0.0 and 1.4.0). Use `set_solid(..., cutcell_pressure=True)`, or `set_pressure_geometry` in a box without a solid. For a field that is only stored (a
+    temperature for the viscosity) use `add_field`; as a scalar it ran until now;
+  - `SolverColocated`, `advance_scalars()` after `set_field("u", ...)` on a new geometry, or after `rebuild_geometry` (the latter in 1.4.0; 0.5.0 and 1.0.0 used the
+    velocity from before it): the scalar was diffused but not advected. Call `step()` first.
+  (ctest `scalar_not_transported`.)
+- The message of a cut-cell scalar on `SolverColocated` without face velocities names `step()` only. It also named `set_state` and `set_velocity`, whose face
+  velocities are averages: a uniform 1 became 0.64 to 1.27 in 20 advances.
 - **`SolverColocated` refuses moving bodies.** `set_instance_motion` and `set_scene` raise `ValueError` for a nonzero velocity. The flow
   near a moving body was wrong, without a message, with every collocated scheme, on one rank and on several, in 0.5.0 to 1.4.0: off by
   0.4 to more than 10 000 times the speed of the body with the default scheme, by 0.3 to 0.6 times with `"gauge-exact"`; a finer grid did not help.
@@ -291,6 +307,11 @@ The wheel builds against core v1.8.1 (was v1.3.0).
 
 #### Fixed
 
+- **A NaN or an infinity in the flow** (since 0.5.0 by the code; run with 1.0.0 and 1.4.0)**:** the momentum and pressure solves took it for converged, and a run whose
+  velocity was NaN in every cell gave no message. The solves now end, `step()` gives one RuntimeWarning per solver ("met a value that is not finite"),
+  `diagnostics.last_momentum_residual()` is infinite, `diagnostics.pressure_solve_failed()` is True, and with `diagnostics.set_pressure_strict(True)` and the
+  cut-cell pressure `step()` raises (without that pressure it warns; with `set_velocity_residual_tolerance(0)` as well, no message). It holds for a NaN in the velocity, the pressure, a body force or a fluid property. A NaN in a scalar that does not act on the flow gives no message.
+  Results without a NaN are the same to the last bit. (ctest `not_finite`.)
 - **Several outer iterations per step** (`diagnostics.set_outer_iterations(2)` or more; the default is 1). Three faults:
   - from the second iteration on, the pressure gradient at the edges of the box and between ranks used the pressure of the step
     before. A flow uniform along z varied along z, typically by 1e-3 to 1e-2 and up to 7e-2, and ranks gave different results; at
@@ -511,10 +532,8 @@ The wheel builds against core v1.8.1 (was v1.3.0).
 - **Static contact angle** (`set_contact_angle`): the drop settles at an angle that differs from the one set. Flat wall, set 30, 60, 90, 120, 150 degrees: +0.7,
   0.0, -1.2, -3.1, -3.8 at density ratio 1; 0.0, -1.2, -1.5, -3.5, -7.0 at ratio 100. Sphere, set 60, 90, 120: +4.5, -2.7, -6.4 at ratio 1. One resolution
   (24 cells per drop diameter on the wall; sphere of 12 cells radius), staggered grid. (`doc/vof.md` section 6.)
-- A scalar without `cutcell=True` is not transported at all, not even by diffusion, when the solid was set with `cutcell_pressure=False`; on the collocated grid
-  it is not advected after `set_field("u", ...)` on a new geometry, or after `rebuild_geometry`, until the next `step()`. No message.
-- `Solver` with `diagnostics.set_ghost_projection(True)`, a solid and VoF: the liquid fraction is not carried right (smallest value 0.48 instead of 0.86 in the
-  test). No message; leave that option off with VoF.
+- Collocated grid: `set_velocity`, `set_state` or a rebalance, followed by `advance_scalars()` without a step, carries a scalar with averaged face velocities: a uniform
+  1 becomes 0.64 to 1.27 in 20 advances. Call `step()` first. A NaN in a scalar gives no message.
 
 ### `peclet-dem`
 
