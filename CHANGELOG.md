@@ -629,9 +629,16 @@ The wheel builds against core v1.8.1 (was v1.3.0).
 
 #### Known limitations
 
-- **Beds of grains of different size or weight, under gravity, with sleeping on (the default), can blow up** (main only, since 29 December 2026; 1.1.0 and older are not
-  affected): in beds of two sizes with a radius ratio of 3.3 speeds of 25 to 84 arose where free fall gives about 7, in 4 of 4 starts. Call `set_sleeping(False)`
-  until this is repaired. Beds of equal grains pass all tests.
+- **Beds of grains of very different size or weight, under gravity, with `step` and sleeping on (the default): every release** (run in 1.0.0 to 1.1.0) **and main.** (Corrected
+  on 1 January 2027: the first version of this entry said that 1.1.0 and older are not affected. That was wrong.) Beds of 5 to 10 layers, two sizes of equal density, or 20 %
+  of the grains heavier; overlaps in diameters of a large grain:
+  - 1.1.0: right up to a radius ratio of 2; at 2.5 to 4 overlaps of 0.03 to 0.12; from 4.5 on grains shoot out of the resting bed, at up to 26 times the speed of free fall.
+    Heavier grains: overlaps of 0.05 to 0.09 at 3 times the weight, 0.10 to 0.17 at 5 times, from 10 times on up to 0.96, some grains leave the box.
+  - 1.0.0 to 1.0.2: right up to a radius ratio of 3.3 and 3 times the weight; at a radius ratio of 5 blow-ups (up to 43 times free fall; not measured between 3.3 and 5); overlaps of up to
+    0.08 at 5 times the weight, 0.15 at 10 and 20, 0.3 at 30, 0.99 at 100 times, there with grains thrown out.
+  - main (since 29 December): blow-ups from a radius ratio of 3.3 on (4 of 4 starts).
+  - With `set_sleeping(False)` no bed blew up; overlaps below 0.02 for two sizes up to a radius ratio of 5, below 0.05 up to 10 times the weight (1.1.0) or 100 times (1.0.x).
+    The grains keep moving a little, as in a bed of equal grains. `step_hertz` gives sound beds beyond that.
 - **Friction at gravity exactly zero:** `step` applies friction to pairs that approach but do not touch yet, in every step again (run in 1.0.0 to 1.1.0; in the code
   since 0.1.0). The friction impulse of an impact was 0.6 to 6 times the right one; a cooling gas with friction 0.3 had a quarter less energy left. With a gravity of 1e-3
   and `set_sleeping(False)` sliding impacts are within 4 % of the exact solution. Runs without friction, and `step_hertz`, are not affected.
