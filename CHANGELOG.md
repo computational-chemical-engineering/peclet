@@ -648,7 +648,8 @@ The wheel builds against core v1.8.1 (was v1.3.0).
 
 #### Known limitations
 
-- **Heaps, slopes and collapses: neither setting of sleeping is right, in every release** (run in 1.0.2, 1.1.0) **and on main.** With sleeping on (the default) a bed whose side wall is taken away
+- **Under review since 1 January 2027: the `step_hertz` reference of these runs was faulty (its floor ended, and the grains piled up there). Do not use the numbers on heaps, slopes and collapses, nor the statement that a heap creeps without end.**
+  **Heaps, slopes and collapses: neither setting of sleeping is right, in every release** (run in 1.0.2, 1.1.0) **and on main.** With sleeping on (the default) a bed whose side wall is taken away
   comes to rest 16 to 52 % too high; with sleeping off it never stops and is nearly a single layer after 80 time units (250 sqrt(d / g)) at friction 0.2. `step_hertz` is right. Tables for
   this, for grains of different size or weight and for friction at zero gravity, per version: [`docs/KNOWN_FAULTS_DEM.md`](docs/KNOWN_FAULTS_DEM.md).
 - **Beds of grains of very different weight:** with friction and sleeping on right up to a radius ratio of 4.5 and 70 times the weight (4 starts each). **At a radius ratio of 5 one

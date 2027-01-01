@@ -7,7 +7,7 @@ grains of 1 mm. "Overlap" is the deepest one, `compute_overlaps()`; a sound bed 
 | your case | `step()` as it is | what to do |
 |---|---|---|
 | bed of equal grains at rest between walls | stands; main within 1 % of `step_hertz` in the test below, the releases 6 to 12 % too low | nothing on main; `step_hertz` where the packing of a release matters |
-| heap, slope, collapse: any free surface that is not level | stands too high with sleeping on (main 16 to 20 %, 1.1.0 20 to 27 %, 1.0.2 30 to 52 %); flows away slowly with sleeping off | `step_hertz` |
+| heap, slope, collapse: any free surface that is not level (**under review since 1 January: faulty reference, do not use these numbers**) | stands too high with sleeping on (main 16 to 20 %, 1.1.0 20 to 27 %, 1.0.2 30 to 52 %); flows away slowly with sleeping off | `step_hertz` |
 | grains of different size or weight that touch, under gravity | right only up to the ratios of section 2 | sleeping off within the range of section 2, level surface only; else `step_hertz` |
 | gravity exactly zero, with friction | friction impulse 0.6 to 6 times the right one | gravity 1e-3 and `set_sleeping(False)`, or `step_hertz` |
 | gravity exactly zero, no friction | right | nothing |
@@ -15,6 +15,8 @@ grains of 1 mm. "Overlap" is the deepest one, `compute_overlaps()`; a sound bed 
 Deep beds (from about 30 layers) and dense flow in 1.1.0: see `docs/deep_beds.md` in peclet-dem.
 
 ## 1. Heaps, slopes, collapses
+
+**Under review since 1 January 2027: the `step_hertz` reference of these runs was faulty (its floor ended, and the grains piled up there). Do not use the numbers on heaps, slopes and collapses, nor the statement that a heap creeps without end.**
 
 576 equal spheres settle in a box of 8.85 by 8.85; then one wall is taken away. Mean height of the grains, mean of 3 starts
 (`step_hertz`: 2 starts, with 1.1.0). Every solver starts from its own settled bed (3.3 to 3.8 high).
