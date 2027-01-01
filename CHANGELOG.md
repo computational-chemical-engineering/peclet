@@ -593,7 +593,7 @@ The wheel builds against core v1.8.1 (was v1.3.0).
   contact came back as a new one, without the stabilization of a lasting contact: speeds in a collapsing bed 0.15 to 0.18 off. Now a
   migration inside the blocks changes nothing, bit for bit (one thread per rank; with more, two equal runs differ anyway).
 - **`step` with sleeping on (the default): beds of grains of very different size or weight blew up, or the heavy grains were pressed into the others.** In every release
-  since 0.5.0 by the code (run in 1.0.0 to 1.1.0): 1.1.0 from a radius ratio of 2.5 or 3 times the weight on, 1.0.x above 3.3 and 3 times, blow-ups from a radius ratio of 4.5 (1.1.0), 5 (1.0.x); on main from 29 December 2026 to 1 January already at a radius ratio of 3.3. A
+  since 0.5.0 by the code (run in 1.0.0 to 1.1.0): 1.1.0 from a radius ratio of 2.5 or 5 times the weight on, 1.0.x above 3.3 and 3 times, blow-ups from a radius ratio of 4.5 (1.1.0), 5 (1.0.x); on main from 29 December 2026 to 1 January already at a radius ratio of 3.3. A
   sleeper counts as 100 times heavier in the solve. The one-sided stabilization pass pushed it against an awake grain below, held for that moment; the impulse stayed with the
   contact, and the next step gave it to the light awake grain as well. A sleeper is no longer pushed one-sidedly. The same slip was behind the NaN with
   `set_sleeping(immovable_frac=0)` and the blow-up of beds of equal grains with a small fraction. **Now right, with friction, up to a radius ratio of 4.5 and up to 70 times the
@@ -648,6 +648,9 @@ The wheel builds against core v1.8.1 (was v1.3.0).
 
 #### Known limitations
 
+- **Heaps, slopes and collapses: neither setting of sleeping is right, in every release** (run in 1.0.2, 1.1.0) **and on main.** With sleeping on (the default) a bed whose side wall is taken away
+  comes to rest 16 to 52 % too high; with sleeping off it never stops and is nearly a single layer after 80 time units (250 sqrt(d / g)) at friction 0.2. `step_hertz` is right. Tables for
+  this, for grains of different size or weight and for friction at zero gravity, per version: [`docs/KNOWN_FAULTS_DEM.md`](docs/KNOWN_FAULTS_DEM.md).
 - **Beds of grains of very different weight:** with friction and sleeping on right up to a radius ratio of 4.5 and 70 times the weight (4 starts each). **At a radius ratio of 5 one
   bed of 4 still blows up** (17 times the speed of free fall), at 100 times the weight single grains can leave the box. Use `step_hertz` there. With sleeping off such beds do not
   blow up, but do not come to rest from about 30 times the weight on. Without friction beds of different weights do not come to rest from a mass ratio of 3 on (0.05 is enough).
