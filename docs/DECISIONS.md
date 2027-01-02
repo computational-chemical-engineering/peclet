@@ -400,7 +400,7 @@ is authoritative.
 
 ## dem — XPBD, contacts, packing
 
-122 in force, 7 superseded — full text in [`decisions/dem.md`](decisions/dem.md)
+123 in force, 7 superseded — full text in [`decisions/dem.md`](decisions/dem.md)
 
 ### In force
 
@@ -526,6 +526,7 @@ is authoritative.
 - **set_velocity_use_gs defaults to True; False reverts to legacy Jacobi**.  <sub>dem-colored-gauss-seidel-solver.md:13</sub>
 - **step(0.0) settling must skip the velocity solve, friction, and thermostat, and zero the growth velocity**. **Rejected:** running the full velocity pipeline during a dt==0 settle  <sub>packing-velocity-position-split.md:57</sub>
 - **step_mpi at np=1 on a periodic domain may change bitwise (wrap pairs were solved twice)**. **Rejected:** exempting np = 1 periodic from the ownership rule to keep it bitwise  <sub>dem/docs/mpi_momentum_conservation.md</sub>
+- **Without gravity the friction belongs to the normal impulse that fires**. **Rejected:** a separate pass with a bound from approach velocities; the cone solve at g = 0  <sub>dem</sub>
 
 ### Superseded — history, do not re-derive the old reading
 

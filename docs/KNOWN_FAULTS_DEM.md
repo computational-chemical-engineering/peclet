@@ -38,6 +38,8 @@ What a script written for `step()` meets, in this order (1.0.2 and 1.1.0):
 4. **Calls of 16 steps or fewer never renew the list of contacts**, and grains fall through the floor: at least 100 steps per call.
 5. **A wall has friction 0 and restitution 0** unless you say so: `build_wall_sdf(...).add_to(sim, restitution=0.3, friction=0.3)`. Its field must reach further than any grain gets, since its end acts as a wall.
 6. Bodies much longer than wide that tumble freely turn wrong by up to 14 % in the releases. On several ranks (`step_hertz_mpi`): masses, materials and scales must not change between calls, and no rebalance (momentum 3 to 8 % off, or NaN).
+7. **Keep the grains near the origin.** Positions are single precision, and with the small time step a slow grain moves by less than the last digit holds: at 30 diameters from the origin a grain of speed 0.03 runs 27 % too fast with a time step of 1e-4, at 100 it stands still,
+   without a message. Speed times time step should stay above 1e-6 of the largest coordinate; what rests may do so anywhere.
 
 It takes 3 to 9 times as long as `step()`.
 
@@ -118,6 +120,10 @@ over that of a free fall from the top of the bed (sound: below 1).
 - `step_hertz` (1.1.0; 3 starts each): radius ratio 5, 3 layers, and 10, 30 and 100 times the weight, 5 layers: at rest, overlap at most 0.012, no grain outside.
 
 ## 3. Friction at zero gravity
+
+**Repaired on main, 2 January.** The numbers below are those of 1.0.0 to 1.1.0 and of main before that date.
+
+The advice for older versions, a gravity of 1e-3 and sleeping off, was also run for other shapes (1.0.2, 1.1.0 and main before the repair; 64 random impacts on a plane per shape, friction 0.1): impulse off by 5 to 8 % in the middle and at most 13 % for ellipsoids 2:1.4:1 and 4:1:1 and for cubes, at most 2 % for spheres. Bodies that stay in contact: a cube on a plane and a cube on a cube, pressed and pulled by an external force, feel 0.300 for 0.3 (30 cases per version). That is with a gravity of 1e-3; under a full gravity such bodies slide with too much friction, another fault (section 4). The advice is not for beds of more than two or three layers that are pressed by external forces (ten layers are crushed in 1.1.0 and sink in 1.0.2).
 
 With gravity exactly zero `step()` applies friction to every pair on its contact list that approaches, in every step, whether it touches or not.
 

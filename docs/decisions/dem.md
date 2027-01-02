@@ -81,6 +81,7 @@ Do not reverse an entry here without recording a new decision that supersedes it
 - rejected: dividing each contact's friction bound by the per-body contact count (Jacobi count-averaging) as adequate for multi-contact bulk friction
 - why: "body-body contacts are bounded by their own per-contact normal load (not an aggregate), so a packed particle's total friction comes out ≈ μ·(one contact's load) instead of μ·(sum over its ~Z contacts)"
 - conflict: scope annotation 2026-10-08 — the deferred sequential-impulse friction landed as the friction-cone PGS (dem `f6fb7d2`, 2026-07-20) but only where gravity is on and the velocity solve is Gauss–Seidel; see "Friction-cone PGS fixes body-body friction only with gravity on; the g = 0 path still runs the count-averaged friction".
+- amended 2 January 2027: without gravity the friction now belongs to the normal impulse that fires (entry "Without gravity the friction belongs to the normal impulse that fires"); the count-averaged pass serves the 'jacobi' solve only.
 
 ### Both-asleep contacts are excluded from colouring by seeding colour = -2
 - area: dem
@@ -1303,6 +1304,7 @@ Do not reverse an entry here without recording a new decision that supersedes it
 - why: angular momentum conservation; the manifold path already used the midpoint
 
 ---
+- amended 2 January 2027: without gravity the friction now belongs to the normal impulse that fires (entry "Without gravity the friction belongs to the normal impulse that fires"); the count-averaged pass serves the 'jacobi' solve only.
 
 ### The 'jacobi' velocity solver diagnostic is mass-split Jacobi
 - area: dem
@@ -1662,6 +1664,7 @@ PSOR would have a unique least-displacement fixed point and legitimate over-rela
 - supersedes: none (scopes "Body-body multi-contact friction is quantitatively too weak (by ~coordination number Z)…": fixed on the gravity + GS path, open at g = 0 / Jacobi)
 
 ---
+- amended 2 January 2027: without gravity the friction now belongs to the normal impulse that fires (entry "Without gravity the friction belongs to the normal impulse that fires"); the count-averaged pass serves the 'jacobi' solve only.
 
 ### Impulsive (g = 0) restitution: one refined contact point per grid-SDF manifold, not the shell-point centroid
 - area: dem
@@ -1688,6 +1691,7 @@ PSOR would have a unique least-displacement fixed point and legitimate over-rela
 - rejected: a shell-density requirement (the error is O(shell spacing)); a paraboloid fit over the active shell points (dem stores no shell adjacency, and 2-8 points do not determine a paraboloid); refining multi-patch manifolds at one point (a tilted ring got its whole impulse at one rim point: spurious spin)
 - why: the centroid of the first shell points to cross is off the true contact point by up to the shell spacing, so the lever arm and the contact-point restitution of oblique non-spherical impacts were wrong and did not converge with the time step
 - supersedes: none. Open: patch clustering for multi-patch manifolds, the same point on the PGS path and for friction, a body on several walls in one manifold
+- amended 2 January 2027: without gravity the friction now belongs to the normal impulse that fires (entry "Without gravity the friction belongs to the normal impulse that fires"); the count-averaged pass serves the 'jacobi' solve only.
 
 ### Whatever acts on a sleeping bed from outside wakes it in the same substep, read from the data
 - area: dem
@@ -1849,3 +1853,31 @@ PSOR would have a unique least-displacement fixed point and legitimate over-rela
 - decision: the kept state of a pair (springs, patch stiffness, warm start, restitution bank) travels beside the bodies, also with an impulse of zero.
 - rejected: a fixed number per body (14, from equal spheres: the loss was silent and on one side only); dropping pairs without an impulse (they come back as new contacts).
 - gate: `tests/python/mpi/test_hertz_history_mpi.py`
+
+### Without gravity the friction belongs to the normal impulse that fires
+- area: dem
+- source: dem `219de77`
+- decided: 2 January 2027 (USER, Desk card dem-fric0-land, option A)
+- status: settled
+- decision: In the g = 0 one-shot each normal impulse J_n (restitution included, as applied) carries its friction:
+  J_t = -min(1, mu J_n / |K^-1 v_t|) K^-1 v_t, in the same visit, colour and rank, at the manifold's contact point.
+  v_t is the sliding velocity after J_n, K its response to a tangential impulse. A pair that does not fire gets none.
+  The normal part is taken out of v_t twice before it is normalised, and what then lies along the normal does nothing
+  (dem `1648db0`): a contact that sticks ends at exactly zero sliding, and one pass leaves rounding along the
+  normal there. That was 0/0: 7 of 14 pressed cubes became NaN within 2000 steps. A held body (no mass) that turns about one
+  axis has no sideways response at all: friction straight against the sliding, at most mu J_n (dem `2d2b527`).
+- rejected: a separate pass with a bound from approach velocities (a listed pair approaches in every step before it
+  touches); division by the contact count; the cone solve at g = 0 (it is not the one-shot: see "A body updated in
+  several places ...", folding g = 0 into the PGS form created energy).
+- amends: "Body-body multi-contact friction is quantitatively too weak ... still live at g = 0 / Jacobi" (dem.md:69; closed at
+  g = 0, left for 'jacobi' only);
+  "Friction-cone PGS fixes body-body friction only with gravity on; the g = 0 path still runs the
+  count-averaged friction" (the g = 0 half is closed; the count-averaged pass is left for the 'jacobi' diagnostic);
+  "Legacy friction applies +-J_t at one point, the contact midpoint" (holds for the 'jacobi' pass only);
+  "Impulsive (g = 0) restitution: one refined contact point ..." (the friction now acts at the same refined point).
+- gates: `tests/kokkos/test_impulse_friction.cpp` (the function alone, against the law in double), `tests/python/test_impulse_friction.py`, `tests/python/mpi/test_impulse_friction_mpi.py`
+- open: the tangential restitution has no effect at g = 0 (as before; a step says so once).
+  For bodies that are not spheres K^-1 v_t is not along v_t: the friction of a sliding contact is up to 14 (ellipsoid
+  2:1.4:1), 30 (4:1:1) and 42 degrees (box 4:1:1) beside the sliding. Decided: a separate repair, later, with
+  J_t = -(K + s I)^-1 v_t, s >= 0 such that |J_t| = mu J_n, s = 0 when it sticks. It is the minimum of the same energy
+  parabola over the disc |J_t| <= mu J_n, so the energy argument stays.

@@ -548,6 +548,8 @@ The wheel builds against core v1.8.1 (was v1.3.0).
 
 #### Changed (named numerics change)
 
+- `step` and `step_mpi` give one `UserWarning` per simulation when a tangential restitution is set, a contact can rub and
+  there is no gravity: it has no effect there (as before).
 - **Rotation of elongated and flat grains (results change).** `step_hertz` had no gyroscopic term: the angular momentum of a free body turned
   with it, 14 % off after 0.8 turn for moments 1:2:3. `step` had one that gave a freely spinning body energy without limit: NaN within 100 turns at
   100 steps per turn. Both now use a second-order splitting (100 turns: angular momentum within 1.2e-5). Every body with unequal moments
@@ -580,6 +582,26 @@ The wheel builds against core v1.8.1 (was v1.3.0).
 
 #### Fixed
 
+- **Friction without gravity.** `step` and `step_mpi` at gravity exactly zero took the friction of a collision from
+  every pair in the contact list, touching or not, in every iteration and without the restitution. One sliding
+  collision got 0.64 to 5.9 times the right tangential impulse, depending on the gap at the start of the step. The
+  friction now belongs to the normal impulse that is applied: the impulse that stops the sliding of the contact point,
+  at most the friction coefficient times the normal impulse. One collision of spheres, with each other or with a wall,
+  now agrees with the rigid-body solution within 0.2 % (the gaps above: within 2 %, the size of one step).
+  **Results of runs without gravity and with friction change:**
+  - cooling gases;
+  - grains pressed together by an external force without gravity, where the change is largest: the old friction held them
+    far above its limit. A cube on a plane, friction 0.3, restitution 0, pressed by 9.81 per mass and pulled sideways by
+    0.35 of that: speed after 1 s 0.494 now, 0.003 before, exact 0.490; at a pull of 0.50 1.964 now, 0.01 to 0.16 before,
+    exact 1.962. At 0.28 it rests, as it should. `ResolvedCfdDem` with `rho_p` is such a run when the dem has no gravity
+    and a friction is set: it gives dem the weight of the grains as an external force;
+  - packings grown with friction. The packing fraction does not move (1000 spheres, friction 0.1, mean of six starts
+    0.6374, before 0.6370). `examples/pack.py` takes longer: 1.0 to 1.7 times, about 1.4 on average. The step is not
+    slower; the right friction takes less energy out, the jammed grains keep moving more, and the script calls `relax`
+    more often.
+
+  Runs with gravity, runs without friction and `step_hertz` are bit-identical on the CPU.
+- A friction set only with `set_pair_material` was ignored without gravity. It acts now.
 - **`step_mpi` / `step_hertz_mpi`: a body with more than 14 contacts lost the rest when bodies were handed to new ranks** (`rebalance`,
   `migrate_to_weights`, or a body anywhere that drifted out of its block), if the other bodies of those contacts were on another rank.
   The body itself need not move. In all versions since 0.4.0. `step_hertz_mpi`: the large body lost tangential springs that the small ones
@@ -658,9 +680,13 @@ The wheel builds against core v1.8.1 (was v1.3.0).
   bed of 4 still blows up** (17 times the speed of free fall), at 100 times the weight single grains can leave the box. Use `step_hertz` there. With sleeping off such beds do not
   blow up, but do not come to rest from about 30 times the weight on. Without friction beds of different weights do not come to rest from a mass ratio of 3 on (0.05 is enough).
   Cubes of two sizes can fall asleep while they overlap by 0.08 to 0.09 of the large one. (`dem/docs/deep_beds.md`.)
-- **Friction at gravity exactly zero:** `step` applies friction to pairs that approach but do not touch yet, in every step again (run in 1.0.0 to 1.1.0; in the code
-  since 0.1.0). The friction impulse of an impact was 0.6 to 6 times the right one; a cooling gas with friction 0.3 had a quarter less energy left. With a gravity of 1e-3
-  and `set_sleeping(False)` sliding impacts are within 4 % of the exact solution. Runs without friction, and `step_hertz`, are not affected.
+- **Friction of sliding grains that are not spheres, without gravity:** its size is right, but it does not point straight
+  against the sliding. Angle between the two in random impacts on a plane: ellipsoid 2:1.4:1 median 5, largest 14 degrees;
+  cube 3 and 22; ellipsoid 4:1:1 11 to 14 and 30; box 4:1:1 13 and 42. Under gravity (ellipsoid 4:1:1) the median is 3.
+- **A body that only turns into a wall, without gravity, gets no impulse** (with friction or without; main before and after this change, the releases were not run). An
+  ellipsoid 4:1:1 at rest whose end turns into a plane at 1 rad/s keeps its spin of 1 and gets no velocity; the overlap
+  correction pushes it 0.19 (its long half axis is 1) away in 0.4 time units. With a drift of 0.01 towards the plane it
+  bounces: velocity 0.29, spin -0.10. A gravity of 1e-3 towards the plane does the same (0.30 and -0.07).
 - Positions are single precision. `step` is good up to about 1000 diameters from the origin. `step_hertz` needs a displacement per step above 1e-6 of the
   largest coordinate: at the limit a collision is 7 % off, and slower grains stand still.
 - `step_hertz`: the first step of a flat contact is damped too much (0.5 % of the impact speed for a cube landing flat at t_c/530).
