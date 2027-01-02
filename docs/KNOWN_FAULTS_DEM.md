@@ -10,9 +10,10 @@ grains of 1 mm. "Overlap" is the deepest one, `compute_overlaps()`; a sound bed 
 | heap, slope, collapse: a free surface that is not level | main, sleeping on: freezes too early, 5 to 12 % too high on a rough floor, much more on a smooth one. Releases, sleeping on: grains pressed into each other, up to half a diameter; sleeping off: never at rest, sinks on and on | main: `set_sleeping(False)`. Releases: `step_hertz`. A heap that must stand also needs a rough floor or an end wall |
 | grains of different size or weight that touch, under gravity | right only up to the ratios of section 2 | sleeping off within the range of section 2, level surface only; else `step_hertz` |
 | gravity exactly zero, with friction | friction impulse 0.6 to 6 times the right one | gravity 1e-3 and `set_sleeping(False)` (not for beds of more than two or three layers pressed by external forces: ten layers are crushed in 1.1.0 and sink in 1.0.2), or `step_hertz` if there are no external forces |
-| grains that slide under gravity, with friction: flows, drums, chutes; cubes and other bodies that touch at several points | too much friction (section 4): 0.3 acts like 0.34 to 0.51 in five layers of spheres in 1.1.0, 0.39 to 0.47 in 1.0.2, 0.32 to 0.35 on main; for a sliding cube like up to 0.39 in 1.1.0 and 0.43 on main, for a plate 0.48 and 0.56 | `step_hertz` |
+| grains that slide under gravity, with friction: flows, drums, chutes; cubes and other bodies that touch at several points | too much friction (section 4): 0.3 acts like 0.34 to 0.51 in five layers of spheres in 1.1.0, 0.39 to 0.47 in 1.0.2, 0.31 to 0.35 on main before 2027-01-02 and 0.27 to 0.30 since (the floor can give 0.30); for a sliding cube like up to 0.39 in 1.1.0 and 0.43 on main, for a plate 0.48 and 0.56 | `step_hertz` |
 | bed of cubes | releases: cubes up to 0.95 (1.1.0) or 0.28 (1.0.2) of a side inside a wall or each other; main 0.2 | `step_hertz` |
-| periodic side, gravity, one rank | main, sleeping off: 30 layers end 0.9 to 1.3 too low, slopes creep; no effect seen in the releases, whose own fault is larger | walls instead of periodic sides |
+| periodic side, gravity, one rank | main before 2027-01-02, sleeping off: 30 layers end 0.9 to 1.3 too low, slopes creep; **repaired on main, 2027-01-02**. The releases have the same fault, but this repair alone brings no improvement there: their fault of deep beds is larger | older versions: walls instead of periodic sides |
+| a box thinner than 2.05 times the largest grain diameter along a periodic side, with or without gravity | a contact across the side may not be solved at all: the grain is held in place, its velocity grows as in free fall. Below two diameters a pair can also touch directly and across the side, and both contacts share one stored impulse; one of 244 such beds slid away as a whole. Main says so once since 2027-01-02 | a longer side. `step_mpi` loses no contact, but its beds keep shaking |
 | gravity exactly zero, no friction, nothing pressed by an external force | no fault known | nothing |
 | a bed pressed by external forces only | crushed: 10 layers of spheres without friction overlap by 0.18 in 1.1.0 and on main, 0.05 in 1.0.2; with friction 0.3 by 0.04 to 0.06 | gravity instead of the force |
 
@@ -25,7 +26,8 @@ grains of 1 mm. "Overlap" is the deepest one, `compute_overlaps()`; a sound bed 
 | heaps | not known | 1.0.2, 1.1.0, main |
 | grains of different size or weight | 0.5.0 (read) | 1.0.0 to 1.1.0, main |
 | friction at zero gravity | 0.1.0 (read) | 1.0.0 to 1.1.0, main |
-| periodic side | not known | 1.0.2, 1.1.0, main |
+| periodic side | 0.4.0 (read) | 1.0.2, 1.1.0, main before 2027-01-02 |
+| thin periodic box | not known | main |
 
 1.0.0, 1.0.1 and 1.0.2 have the same solver code.
 
@@ -40,6 +42,7 @@ What a script written for `step()` meets, in this order (1.0.2 and 1.1.0):
 6. Bodies much longer than wide that tumble freely turn wrong by up to 14 % in the releases. On several ranks (`step_hertz_mpi`): masses, materials and scales must not change between calls, and no rebalance (momentum 3 to 8 % off, or NaN).
 7. **Keep the grains near the origin.** Positions are single precision, and with the small time step a slow grain moves by less than the last digit holds: at 30 diameters from the origin a grain of speed 0.03 runs 27 % too fast with a time step of 1e-4, at 100 it stands still,
    without a message. Speed times time step should stay above 1e-6 of the largest coordinate; what rests may do so anywhere.
+8. `step_hertz` refuses periodic sides; `step_hertz_mpi` takes them, also on one rank. On main with `rebalance_every=0` (the default) a grain that drifts across the side is not taken back into the box, loses its contacts and falls, without a message: set `rebalance_every=1` and use calls of 500 to 1000 steps (16 of 16 runs right, one rank; not in the releases, where a rebalance has the fault of point 6).
 
 It takes 3 to 9 times as long as `step()`.
 
@@ -151,11 +154,11 @@ The limit of the friction counts the push of the overlap correction as if it wer
 | rod, along its axis | 0.51 | 0.36 | 0.31 | 0.30 |
 | plate | 0.56 | 0.48 | 0.30 | 0.30 |
 | one sphere that cannot turn | 0.30 | 0.30 | 0.30 | 0.30 |
-| 5 layers of spheres sliding on a floor (4 runs of 2 pulls, sleeping off, periodic sides) | 0.32 to 0.35 | 0.34 to 0.51 | 0.39 to 0.47 | |
+| 5 layers of spheres sliding on a floor (4 runs of 2 pulls, main 8 runs, sleeping off, periodic sides) | before 2027-01-02 0.31 to 0.35, since 0.27 to 0.30 | 0.34 to 0.51 | 0.39 to 0.47 | |
 | the same, spheres that cannot turn | 0.30 | 0.42 to 0.45 | 0.39 to 0.42 | |
 | 15 layers, spheres that cannot turn | 0.30 | 0.50, 0.80 | 0.42, 0.44 | |
 
-Why five layers of ordinary spheres feel a little too much on main is not known. Slope in a rotating drum, degrees, 3 starts (`step_hertz`: cubes 2 per release; 2572 spheres 2 starts with main; 829 spheres 3 starts, from `deep_beds.md`):
+What five layers of ordinary spheres felt too much on main was the fault of periodic sides, repaired on 2027-01-02: that bed is periodic. Before it 0.314 to 0.351 in 16 of 16 pulls, now 0.268 to 0.296 with a time step of 0.01 and 0.301 to 0.304 with 0.0025 (the floor can give 0.300). Slope in a rotating drum, degrees, 3 starts (`step_hertz`: cubes 2 per release; 2572 spheres 2 starts with main; 829 spheres 3 starts, from `deep_beds.md`):
 
 | drum | main | 1.1.0 | 1.0.2 | `step_hertz` |
 |---|---|---|---|---|

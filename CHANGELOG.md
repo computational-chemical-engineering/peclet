@@ -548,6 +548,8 @@ The wheel builds against core v1.8.1 (was v1.3.0).
 
 #### Changed (named numerics change)
 
+- `step` and `step_mpi` give one `UserWarning` per simulation when a periodic side of the box is shorter than 2.05 times the largest particle diameter
+  (for a shape that is not a sphere: the diameter of the sphere around it), with or without gravity: see "Thin periodic boxes" below. No result changes.
 - `step` and `step_mpi` give one `UserWarning` per simulation when a tangential restitution is set, a contact can rub and
   there is no gravity: it has no effect there (as before).
 - **Rotation of elongated and flat grains (results change).** `step_hertz` had no gyroscopic term: the angular momentum of a free body turned
@@ -582,6 +584,13 @@ The wheel builds against core v1.8.1 (was v1.3.0).
 
 #### Fixed
 
+- **`step` on one rank, gravity, a periodic side: beds no longer creep and sink (results change).** Pairs across a periodic side lost their stored
+  impulse in about half of the substeps. On main before this repair, with sleeping off, a level bed of 30 layers of spheres ended 0.9 to 1.3
+  diameters too low after 20 time units (packing 0.61 to 0.63 instead of 0.59), one of 10 layers 0.2 to 0.3, and a bed on a slope of 15 degrees
+  never came to rest. A smooth drum, periodic along its axis, stood at 36.5 degrees, now at 31.5 +- 2.6 (`step_hertz_mpi` 32.4 +- 0.5). Five layers of
+  spheres sliding on a floor of friction 0.3 felt 0.31 to 0.35, now 0.27 to 0.30 (the floor can give 0.30). With sleeping on (the default) level
+  beds showed no difference beyond the scatter. Runs without gravity, without a periodic side, with `step_mpi` and with the Hertz steps keep every digit.
+- 1.0.2 and 1.1.0 have this fault too, but this repair alone brings no improvement there: their fault of deep beds (see above) is larger.
 - **Friction without gravity.** `step` and `step_mpi` at gravity exactly zero took the friction of a collision from
   every pair in the contact list, touching or not, in every iteration and without the restitution. One sliding
   collision got 0.64 to 5.9 times the right tangential impulse, depending on the gap at the start of the step. The
@@ -670,8 +679,13 @@ The wheel builds against core v1.8.1 (was v1.3.0).
 
 #### Known limitations
 
+- **Thin periodic boxes: do not use `step` in a box thinner than 2.05 times the largest grain diameter along a periodic side.** A contact across the side may not be
+  solved at all: the grain is held in place, but its velocity grows as in free fall (a grain pressed on a fixed one: at 14 of 160 places in a box of 1.52 diameters, 1 of 160 at 2.02
+  and 2.04, none from 2.06 on; also without gravity; older than this release). And below two diameters a pair can touch directly and across the side; both contacts share one stored
+  impulse. One of 244 such beds slid away as a whole. `step_mpi` loses no contact there, but shares the impulse, and its beds keep shaking. Make the side longer. `step` and
+  `step_mpi` say so (new message above).
 - **Friction while grains slide under gravity is too large, in every release since 0.4.0 (by the code; run in 1.0.2 and 1.1.0) and on main.** The limit of the friction counts the push of the overlap correction as load. A friction of 0.3 acts in five layers of spheres like 0.34 to 0.51
-  (1.1.0), 0.39 to 0.47 (1.0.2), 0.32 to 0.35 (main); for a single cube like up to 0.39 (1.1.0) and 0.43 (main), for a plate 0.48 and 0.56. A drum of 100 cubes stands 10 to 14 degrees too steep in 1.1.0 and on main, 0 to 10 in 1.0.2. `step_hertz` is right. Coupled runs (`CfdDem`,
+  (1.1.0), 0.39 to 0.47 (1.0.2), 0.31 to 0.35 on main before 2027-01-02 and 0.27 to 0.30 since (the floor can give 0.30); for a single cube like up to 0.39 (1.1.0) and 0.43 (main), for a plate 0.48 and 0.56. A drum of 100 cubes stands 10 to 14 degrees too steep in 1.1.0 and on main, 0 to 10 in 1.0.2. `step_hertz` is right. Coupled runs (`CfdDem`,
   `ResolvedCfdDem`) always use `step` and cannot use `step_hertz`; `set_sleeping(False)` helps against the other faults there, not against this one. A repair is in work.
 - **Heaps, slopes and collapses** (corrected on 2 January 2027; the first version of this entry, of 1 January, rested on a faulty reference). On a rough floor main with sleeping off comes to rest about 2 % higher than `step_hertz`; with sleeping on (the default) it freezes too
   early, 5 to 12 % too high and 2 to 5 degrees too steep. The releases 1.0.2 and 1.1.0 press grains into each other with sleeping on, by up to half a diameter, and never come to rest with sleeping off. On a smooth floor a heap of spheres keeps spreading with `step_hertz` and with

@@ -400,7 +400,7 @@ is authoritative.
 
 ## dem — XPBD, contacts, packing
 
-123 in force, 7 superseded — full text in [`decisions/dem.md`](decisions/dem.md)
+124 in force, 7 superseded — full text in [`decisions/dem.md`](decisions/dem.md)
 
 ### In force
 
@@ -489,6 +489,7 @@ is authoritative.
 - **The free rotation of a body with unequal moments is a symmetric splitting into turns about its principal axes**. **Rejected:** the explicit gyroscopic term (gains energy, NaN); no term; a midpoint scheme that keeps L  <sub>dem/docs/solver_details.md</sub>
 - **The Gauss-Seidel colourings are complete by construction: 64 colours, no forced colour, hub copies above 32 edges**. **Rejected:** forcing colour 62 (a same-colour race: CUDA dP 1e-2); leaving edges to the per-body  <sub>dem/docs/contact_solve_framework.md</sub>
 - **The gravity velocity solve takes every closed pair, not only those predicted to overlap**. **Rejected:** only pairs predicted to overlap (deep beds crushed); a margin on the predicted gap alone; dropping the impulse of a pair that flies apart  <sub>dem/docs/deep_beds.md</sub>
+- **The ledger of stored impulses names a pair once; only `gatherWarmLambda` writes its keys**. **Rejected:** a second writer of the keys (the pair twice, once with impulse 0); more sweeps  <sub>dem</sub>
 - **The MPI velocity/position solve reuses the single-GPU driver via a Hooks template, not a separate implementation**. **Rejected:** a rank-local adaptive-stop break under MPI  <sub>dem-mpi-solver-port-plan.md:15</sub>
 - **The Moreau e = 1 energy gate runs at dt = 1e-4**. **Rejected:** widening the bound to 2e-4 at dt = 1e-2 (would hide a real law defect of that size)  <sub>session</sub>
 - **The one-sided pass never pushes a sleeper**. **Rejected:** waking or cold-starting the pairs of sleepers; a cap on the speed  <sub>dem</sub>

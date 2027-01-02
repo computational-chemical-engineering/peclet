@@ -1881,3 +1881,16 @@ PSOR would have a unique least-displacement fixed point and legitimate over-rela
   2:1.4:1), 30 (4:1:1) and 42 degrees (box 4:1:1) beside the sliding. Decided: a separate repair, later, with
   J_t = -(K + s I)^-1 v_t, s >= 0 such that |J_t| = mu J_n, s = 0 when it sticks. It is the minimum of the same energy
   parabola over the disc |J_t| <= mu J_n, so the energy argument stays.
+
+### The ledger of stored impulses names a pair once; only `gatherWarmLambda` writes its keys
+- area: dem
+- source: dem `5fcb7a6`; `dem/docs/solver_details.md`
+- decided: 2027-01-02 (USER, Desk card dem-periodic-land, option A)
+- status: settled
+- decision: on one rank the unsolved manifold of a pair across a periodic side has no key (`~0`). `markPersistentManifolds` writes flags only.
+  A periodic side shorter than 2.05 times the largest diameter (of the enclosing sphere) gives one message in `step` and `step_mpi`, at any gravity; it is not refused.
+- rejected: a second writer of the keys (the key twice, once with impulse 0: half of the pairs started from zero); more sweeps (100 instead of 8: still creeps).
+- limitation: `step` gives a grain one image per axis, toward its nearer side. Below rA + rB + 2.1 Rmax a pair can be seen only as the twin that is not solved (14 of 160 places at
+  1.52 diameters), and below two diameters a pair that touches directly and across the side has two contacts and one key (17 to 42 % of the contacts at 1.9 to 1.2 diameters). The repair would be a key
+  that names the image, and both images per axis: its own decision.
+- gate: ctest `pair_ledger`, `tests/python/test_periodic_bed.py`, `tests/python/test_thin_periodic_side.py`
