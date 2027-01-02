@@ -307,6 +307,21 @@ The wheel builds against core v1.8.1 (was v1.3.0).
 
 #### Fixed
 
+- **The contact-angle fill of the solid cells no longer depends on where the block edge lies** (wrong in 1.0.0 to 1.4.0). In a sphere bed some solid cells at a rank edge, or at
+  the periodic edge on one rank, took their colour from other fluid cells than they would inside a block: in a 24x24x16 piece of a bed at 60 degrees the velocity on
+  4 ranks was off by 4 % of its maximum after 5 steps. A solid cell now reads only cells within 3 of it, and the first pass of the fill is exchanged. **Runs with a contact
+  angle change on one rank too:** by about 0.1 % with flat walls (1 % with the dynamic angle), but beside curved solids the velocity changes locally by 9 to 70 % rms in the beds we tried (spheres of 4
+  to 12 cells radius); averages move less (kinetic energy by up to 15 %).
+  Against a run on a finer grid the new results are not more accurate, nor less. Runs without a contact angle are bitwise the same.
+- **A contact angle on a wall of the domain is right with `init_mpi`**, on both grids. A 60 degree cap went to 86 degrees, on one rank too (measured in 1.4.0).
+- **The colour at an open face no longer depends on the number of ranks:** the backflow colour of `set_vof_backflow`, the ghost columns of
+  `set_vof_inflow_profile`, and blocks of 2 cells at an open face. On one rank both settings also depended on where a periodic edge lies (velocity off by 6e-3
+  and 0.2 after 30 steps when the scene is shifted); such one-rank runs change (1.0.0 to 1.4.0).
+  With MPI every rank gives its part of the face to `set_vof_inflow_profile`; a rank away from the face may pass an empty array or call `set_vof_inflow`.
+- **Refused with a `ValueError`, because they had no effect and gave no message**: `set_contact_angle_dynamic` and `set_contact_angle_hysteresis` with a `'wall'` or
+  `'slip'` domain face, also when that wall is far from every contact line (1.0.0 to 1.4.0); when the wall or `enable_vof()` comes after the setter, `step()`, `step_adaptive()`,
+  `advect_vof()`, `compute_vof_curvature()` and `contact_angle_diagnostics()` raise it. Also a contact angle on such a face together with `enable_vof_blocks` (1.0.0 to 1.4.0: 30 and 150 degrees give the same velocity to the last bit).
+- New tests: `vof_band_reach_mpi`, `dynamic_angle_domain_wall`, `blocks_wetting_wall`.
 - **A NaN or an infinity in the flow** (since 0.5.0 by the code; run with 1.0.0 and 1.4.0)**:** the momentum and pressure solves took it for converged, and a run whose
   velocity was NaN in every cell gave no message. The solves now end, `step()` gives one RuntimeWarning per solver ("met a value that is not finite"),
   `diagnostics.last_momentum_residual()` is infinite, `diagnostics.pressure_solve_failed()` is True, and with `diagnostics.set_pressure_strict(True)` and the

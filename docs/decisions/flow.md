@@ -5618,3 +5618,47 @@ Do not reverse an entry here without recording a new decision that supersedes it
 - decision: before the fit, the tangential components of the old velocity get the outflow condition beyond each outflow face; the normal component keeps the plane the projection wrote.
 - rejected: leaving the ghost as the fill left it (an old value undivided, the image of the inflow side through `init_mpi`).
 - guard: ctests `sharp_stress_outflow_np1`, `sharp_stress_outflow_np2`
+
+### The contact-angle fill reads only cells within 3 of the solid cell, and an unfilled cell carries -1 through the exchange
+- area: flow (VoF wetting, MPI)
+- source: flow `f81dd2b`; `src/vof/advect_wy.hpp`, `src/vof/wetting_dynamic.hpp`; bubble_column_perf/organize/evidence/band_reach (REVIEW.md)
+- decided: 2027-01-02 (Desk card `vof-parallel-land`)
+- status: settled
+- decision: pass 1 of the fill walks along the wall normal and uses a fluid cell only if it lies within 3 cells (the ghost width) of the solid cell on every axis, tested per neighbor; then the
+  colour is exchanged once. Whether pass 1 filled a cell travels in the colour itself: -1 = not filled. A colour field is therefore not in [0, 1] between pass 1 and pass 2.
+- consequence: one-rank results with a contact angle change locally beside curved solids (velocity 9 to 70 % rms in beds of 4 to 12 cells radius), 0.1 % with flat walls (1 % with the dynamic angle).
+  Accuracy: a periodic bed of spheres with a liquid slab (radius 6 and 12 cells against 24 cells, 6 quantities at 3 times): no difference in accuracy in 33 of 36 comparisons, the old code
+  nearer in 2 (radius 6), the new one in 1 (radius 12). The repair makes the fill independent of the block edges; it does not make the results more accurate. Curvature and largest velocity
+  do not converge with the grid in either code (`b4_bed_table.md`).
+- rejected: the state "filled" from the geometry (it also depends on the colour: a mixed cell without a normal leaves the cell to pass 2).
+- guard: ctests `vof_band_reach_mpi_np1`, `_np2`, `_np4`
+
+### Ghost cells outside the domain come from the rank whose block touches the face
+- area: flow (VoF, MPI, domain faces)
+- source: flow `80e63fe`, `74a9468`; `src/vof/outside_halo.hpp`
+- decided: 2027-01-02 (Desk card `vof-parallel-land`)
+- status: settled; to move into core when core is next tagged (owner by the clamped index)
+- decision: the halo of the colour block wraps periodic axes only; values outside the domain that a rank cannot compute itself (the fill behind a wall, the colour at an open face next to a block
+  thinner than 3 cells) are exchanged from the rank at the face.
+- rejected: a halo that wraps every axis followed by the rule of the face (it overwrites the fill: 60 degree became 86); asking for blocks of 3 cells at open faces.
+- guard: ctests `vof_band_reach_mpi_np1`, `_np2`, `_np4`
+
+### Dynamic angle and hysteresis on a domain wall, and a contact angle on a domain wall with VoF blocks, are refused
+- area: flow (VoF wetting)
+- source: flow `3377c1f`, `92aac50`; `refuseDynamicAngleOnDomainWall`, `refuseBlocksOnWettingWall` in `src/flow_ibm_vof_wetting.hpp`
+- decided: 2027-01-02 (Desk card `vof-parallel-land`)
+- status: settled until the physics is built there
+- decision: both had no effect and gave no message. The setter raises ValueError before it changes anything. If the wall or enable_vof() came after the dynamic angle,
+  the next step, advection, curvature or contact-angle diagnostic raises it; with blocks the later one of set_contact_angle* and enable_vof_blocks* does (a wall after both was refused already). Also for a wall far from every contact line, and for a wall beside an immersed solid.
+- rejected: the static angle without a message (as before); repairing the dynamic angle on domain walls in the same landing.
+- guard: ctests `dynamic_angle_domain_wall`, `blocks_wetting_wall`, each also `_np2`
+
+### VoF curvature force: a continuous contact-angle band with a weighted face curvature is not landed
+- area: flow (VoF surface tension and wetting)
+- source: bubble_column_perf/organize: briefs/DESIGN_KAPPA_FACE.md (sections 6 and 7), LOG.md 1 Jan 2027 05:55; evidence/kappa_face, evidence/trickle. No commit in flow
+- decided: 2027-01-01 by the stop rule written before the runs; register entry 2027-01-02 (Desk card `vof-parallel-land`)
+- status: closed; no further constant, weight or variant
+- decision: the shipped face curvature stays. Two prototypes, equal but for the weight of the two cell curvatures at a face: variant 8 with C(1-C), variant 9 with 2 sqrt(C(1-C)).
+- why: each misses a criterion. Variant 8: the drop at 30 degree and density ratio 100 is off by 0.442 degree (limit 0.325; the other 12 of 13 cases pass), and the half-grid trickle bed (density 400)
+  has 78 steps with a largest velocity above 2 (limit 20). Variant 9: 2 of 7 runs of the trickle bed at density ratio 1000 burst (limit 0; the shipped code: as many); all 13 angles pass.
+- limit: both variants passed the one-step force test (F1) and the short flow test (F2); the full-grid run (F5) was not made.

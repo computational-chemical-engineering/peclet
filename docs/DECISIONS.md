@@ -24,7 +24,7 @@ is authoritative.
 
 ## flow — Navier-Stokes, IBM, pressure/velocity solve
 
-320 in force, 46 superseded — full text in [`decisions/flow.md`](decisions/flow.md)
+324 in force, 46 superseded — full text in [`decisions/flow.md`](decisions/flow.md)
 
 ### In force
 
@@ -110,6 +110,7 @@ is authoritative.
 - **Domain-BC paths stay blocking, following the VelocityMG precedent**. **Rejected:** applying halo-compute overlap to domain-BC paths  <sub>comm-scaling-plan.md:22</sub>
 - **Double operator storage is the DEFAULT (SCALING_ISSUES #1 closed by decision)**. **Rejected:** (a) leaving float as the default and documenting the limitation — rejected because the  <sub>flow/CMakeLists.txt:48-72</sub>
 - **Drag must be included in bcStencilPath() whenever advection is off**.  <sub>porous-cfddem-cuda-two-bugs.md:14</sub>
+- **Dynamic angle and hysteresis on a domain wall, and a contact angle on a domain wall with VoF blocks, are refused**. **Rejected:** the static angle without a message (as before); repairing the dynamic angle on domain walls in the same landing.  <sub>flow</sub>
 - **E2 resolved: the aspect coarsening rule alone fixes MG-PCG stall on stretched grids — no auto-FCG/symmetric-V-cycle decision needed**. **Rejected:** needing a separate symmetric-V-cycle-under-aniso or auto-FCG-on-aniso decision  <sub>physical-units-phase2-aniso.md:28-31</sub>
 - **Earlier "slow convergence / non-converged" worry was a multiplied-dt float-precision artifact, fixed by the divided-dt engine convention**. **Rejected:** the multiplied-dt momentum-operator convention  <sub>ringbed-cfd-surrogate.md:63</sub>
 - **Embed momentum + mode-3 projection (mode 5) does not converge — over-drags**. **Rejected:** mode 5 (embed momentum + mode-3 projection) as a viable configuration  <sub>embed-port-progress.md:23</sub>
@@ -134,6 +135,7 @@ is authoritative.
 - **GPU binding must let SLURM cgroup-isolate; manual CUDA_VISIBLE_DEVICES remap fights SLURM**. **Rejected:** PECLET_BIND_GPU=1 manual remap  <sub>channel-dns-isotropic-grid.md:45</sub>
 - **GPU-aware MPI is not the shipped default on Snellius 2024a due to a toolchain conflict**. **Rejected:** building the solver against the GPU-aware-validated CUDA 12.1.1 stack  <sub>channel-dns-isotropic-grid.md:44</sub>
 - **Geometric const-coeff + masking are the validated defaults; Galerkin/CG is opt-in**. **Rejected:** making Galerkin/CG the default  <sub>suite-distributed-status.md:98-100</sub>
+- **Ghost cells outside the domain come from the rank whose block touches the face**. **Rejected:** a halo that wraps every axis followed by the rule of the face (it overwrites the fill: 60 degree became 86); asking for blocks of 3 cells at open face  <sub>flow</sub>
 - **Ghost-plane MASK must be exchanged under motion, not just velocity fields**. **Rejected:** exchanging only uBc_/velocity without exchanging the mask ("uBc_ exchange alone changed nothing"); inner-only or ghost-only mask fill (both insufficie  <sub>advective-cutwall-flux-plan.md:75</sub>
 - **Ghost-projection MPI design: gp-row ownership = inner-block cell; BiCGStab stages the iterate on a g=2 block rather than doing a second exchange**. **Rejected:** a second separate exchange to satisfy the ±2 overlay reach  <sub>flow-ghost-projection-mpi-plan.md:13-16</sub>
 - **Gibou-style NS scheme identified as a trap (adopted MAC/staggered for stability, not a collocated precedent)**. **Rejected:** the Gibou-path literature precedent for a collocated 2nd-order scheme  <sub>sdflow-collocated-solver.md:169-174</sub>
@@ -274,6 +276,7 @@ is authoritative.
 - **The agglomerated-bottom MG anomaly required a per-fluid-component null-space projector, a double row-sum, and a looser inner tolerance**. **Rejected:** projecting the all-cell mean (rather than per-connected-fluid-component); leaving MG coefficients in single-precision row sums uncorrected; an inner t  <sub>agglomerated-bottom-ibm-fix.md:15</sub>
 - **The balanced-force projection is an option on both grids, default ON on collocated variable-rho (V8), OFF elsewhere**. **Rejected:** always-on (the user asked for an option); default off on V8 (loses the settled  <sub>flow</sub>
 - **The collocated 'embed' scheme refuses momentum advection**. **Rejected:** solving Stokes flow without a message (as before); switching advection off silently.  <sub>flow</sub>
+- **The contact-angle fill reads only cells within 3 of the solid cell, and an unfilled cell carries -1 through the exchange**. **Rejected:** the state "filled" from the geometry (it also depends on the colour: a mixed cell without a normal leaves the cell to pass 2).  <sub>flow</sub>
 - **The default level-0 decomposition is the AUTO policy (legacy when exact, else balance-aware coarse-first); levels=1 = legacy, levels>=2 unchanged**. **Rejected:** legacy as is (24x1 imbalance 2.000, ~-15 ms genoa); plain coarse-first default (12x2 +3.4 ms local); Balanced for explicit levels >= 2 (moved publishe  <sub>flow</sub>
 - **The defect-correction rule: Krylov matvec/residual must be the exact double operator in flux form; preconditioners below may stay float**.  <sub>defect-correction-campaign.md:14-17</sub>
 - **The device bottom factor stays in the global-memory schedule; the team-shared-memory schedule (F1) is rejected on measurement**. **Rejected:** shared-memory Σ -> L -> W factor (R-2); B2 bottom FCG v2 (R-1) in this package  <sub>design</sub>
@@ -323,6 +326,7 @@ is authoritative.
 - **Velocity-diffusion MG rediscretization diverges; velocity RB-GS is the exact default**. **Rejected:** rediscretized velocity-diffusion multigrid coarse operator  <sub>suite-distributed-status.md:291-296</sub>
 - **Viscous term left plain (not epsilon-weighted) — a deliberate, documented scope choice**. **Rejected:** epsilon-weighting the viscous term  <sub>porous-eps-conservative-momentum.md:31</sub>
 - **VoF colour advection: the axis sum of the interface Courant numbers is limited to 1/2**. **Rejected:** the face cap 0.25 alone (S up to 0.75 in 3-D; C = 1.25 / -0.25 after a sweep and -0.124 after a step were constructed); a limit max(1/2, 2 cflLimit) t  <sub>USER</sub>
+- **VoF curvature force: a continuous contact-angle band with a weighted face curvature is not landed**.  <sub>bubble_column_perf/organize:</sub>
 - **VoF curvature: the fallback fit is bounded at 16 per cell on every path, the single field included**. **Rejected:** the 1/Delta clip on the single field (2026-09-25, still rejected: it changes under-resolved drops and  <sub>USER</sub>
 - **VoF execution model: no new submodule, kernels live in flow/src/vof/**. **Rejected:** a new submodule for VoF  <sub>vof-campaign.md:491-496</sub>
 - **Volumetric forces at the velocity location; surface forces as control-volume face integrals**. **Rejected:** interpolating every force the same way (a surface force is a face integral, not a cell  <sub>flow</sub>
