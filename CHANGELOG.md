@@ -648,10 +648,12 @@ The wheel builds against core v1.8.1 (was v1.3.0).
 
 #### Known limitations
 
-- **Under review since 1 January 2027: the `step_hertz` reference of these runs was faulty (its floor ended, and the grains piled up there). Do not use the numbers on heaps, slopes and collapses, nor the statement that a heap creeps without end.**
-  **Heaps, slopes and collapses: neither setting of sleeping is right, in every release** (run in 1.0.2, 1.1.0) **and on main.** With sleeping on (the default) a bed whose side wall is taken away
-  comes to rest 16 to 52 % too high; with sleeping off it never stops and is nearly a single layer after 80 time units (250 sqrt(d / g)) at friction 0.2. `step_hertz` is right. Tables for
-  this, for grains of different size or weight and for friction at zero gravity, per version: [`docs/KNOWN_FAULTS_DEM.md`](docs/KNOWN_FAULTS_DEM.md).
+- **Friction while grains slide under gravity is too large, in every release since 0.4.0 (by the code; run in 1.0.2 and 1.1.0) and on main.** The limit of the friction counts the push of the overlap correction as load. A friction of 0.3 acts in five layers of spheres like 0.34 to 0.51
+  (1.1.0), 0.39 to 0.47 (1.0.2), 0.32 to 0.35 (main); for a single cube like up to 0.39 (1.1.0) and 0.43 (main), for a plate 0.48 and 0.56. A drum of 100 cubes stands 10 to 14 degrees too steep in 1.1.0 and on main, 0 to 10 in 1.0.2. `step_hertz` is right. Coupled runs (`CfdDem`,
+  `ResolvedCfdDem`) always use `step` and cannot use `step_hertz`; `set_sleeping(False)` helps against the other faults there, not against this one. A repair is in work.
+- **Heaps, slopes and collapses** (corrected on 2 January 2027; the first version of this entry, of 1 January, rested on a faulty reference). On a rough floor main with sleeping off comes to rest about 2 % higher than `step_hertz`; with sleeping on (the default) it freezes too
+  early, 5 to 12 % too high and 2 to 5 degrees too steep. The releases 1.0.2 and 1.1.0 press grains into each other with sleeping on, by up to half a diameter, and never come to rest with sleeping off. On a smooth floor a heap of spheres keeps spreading with `step_hertz` and with
+  sleeping off, which is no fault; with sleeping on it freezes, on main 25 to 115 % too high after 40 time units. Tables, and what to know before using `step_hertz`: [`docs/KNOWN_FAULTS_DEM.md`](docs/KNOWN_FAULTS_DEM.md).
 - **Beds of grains of very different weight:** with friction and sleeping on right up to a radius ratio of 4.5 and 70 times the weight (4 starts each). **At a radius ratio of 5 one
   bed of 4 still blows up** (17 times the speed of free fall), at 100 times the weight single grains can leave the box. Use `step_hertz` there. With sleeping off such beds do not
   blow up, but do not come to rest from about 30 times the weight on. Without friction beds of different weights do not come to rest from a mass ratio of 3 on (0.05 is enough).

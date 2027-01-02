@@ -1,48 +1,71 @@
 # Known faults of `step()` in peclet.dem
 
-Measured 1 January 2027 with the released packages 1.0.0 to 1.1.0 and with main (`13c8b33`). None of these faults gives an error
-message. `step_hertz` has none of them. Lengths are in grain diameters d, and g = 10, so one time unit is 3.2 sqrt(d / g): 0.03 s for
-grains of 1 mm. "Overlap" is the deepest one, `compute_overlaps()`; a sound bed stays below 0.05.
+Measured 1 and 2 January 2027 with the released packages 1.0.0 to 1.1.0 and with main (`13c8b33`). Section 1 was wrong in its first version (1 January) and has been measured again and checked independently. None of these faults gives an error
+message. `step_hertz` does not have them, but it cannot do everything: read "Before you use `step_hertz`" first. Runs with periodic sides, with external forces, and coupled runs (peclet-coupling) cannot use it. In those call `set_sleeping(False)`: in the releases a settled bed otherwise ignores the gas (a drag of 1.5 weights lifts it by 0.1 instead of 2.5). Lengths are in grain diameters d, and g = 10, so one time unit is 3.2 sqrt(d / g): 0.03 s for
+grains of 1 mm. "Overlap" is the deepest one, `compute_overlaps()`; a sound bed stays below 0.05 diameters (it returns a length, and counts walls too).
 
 | your case | `step()` as it is | what to do |
 |---|---|---|
-| bed of equal grains at rest between walls | stands; main within 1 % of `step_hertz` in the test below, the releases 6 to 12 % too low | nothing on main; `step_hertz` where the packing of a release matters |
-| heap, slope, collapse: any free surface that is not level (**under review since 1 January: faulty reference, do not use these numbers**) | stands too high with sleeping on (main 16 to 20 %, 1.1.0 20 to 27 %, 1.0.2 30 to 52 %); flows away slowly with sleeping off | `step_hertz` |
+| level bed of equal spheres with friction, at rest between walls | main: right (within 1 % of `step_hertz` in section 1; 5 % higher at 10 layers in `deep_beds.md`). Releases: up to 12 % too low; 1.1.0 with single overlaps up to 0.13 | nothing on main; `step_hertz` where the packing of a release matters |
+| heap, slope, collapse: a free surface that is not level | main, sleeping on: freezes too early, 5 to 12 % too high on a rough floor, much more on a smooth one. Releases, sleeping on: grains pressed into each other, up to half a diameter; sleeping off: never at rest, sinks on and on | main: `set_sleeping(False)`. Releases: `step_hertz`. A heap that must stand also needs a rough floor or an end wall |
 | grains of different size or weight that touch, under gravity | right only up to the ratios of section 2 | sleeping off within the range of section 2, level surface only; else `step_hertz` |
-| gravity exactly zero, with friction | friction impulse 0.6 to 6 times the right one | gravity 1e-3 and `set_sleeping(False)`, or `step_hertz` |
-| gravity exactly zero, no friction | right | nothing |
+| gravity exactly zero, with friction | friction impulse 0.6 to 6 times the right one | gravity 1e-3 and `set_sleeping(False)` (not for beds of more than two or three layers pressed by external forces: ten layers are crushed in 1.1.0 and sink in 1.0.2), or `step_hertz` if there are no external forces |
+| grains that slide under gravity, with friction: flows, drums, chutes; cubes and other bodies that touch at several points | too much friction (section 4): 0.3 acts like 0.34 to 0.51 in five layers of spheres in 1.1.0, 0.39 to 0.47 in 1.0.2, 0.32 to 0.35 on main; for a sliding cube like up to 0.39 in 1.1.0 and 0.43 on main, for a plate 0.48 and 0.56 | `step_hertz` |
+| bed of cubes | releases: cubes up to 0.95 (1.1.0) or 0.28 (1.0.2) of a side inside a wall or each other; main 0.2 | `step_hertz` |
+| periodic side, gravity, one rank | main, sleeping off: 30 layers end 0.9 to 1.3 too low, slopes creep; no effect seen in the releases, whose own fault is larger | walls instead of periodic sides |
+| gravity exactly zero, no friction, nothing pressed by an external force | no fault known | nothing |
+| a bed pressed by external forces only | crushed: 10 layers of spheres without friction overlap by 0.18 in 1.1.0 and on main, 0.05 in 1.0.2; with friction 0.3 by 0.04 to 0.06 | gravity instead of the force |
 
-Deep beds (from about 30 layers) and dense flow in 1.1.0: see `docs/deep_beds.md` in peclet-dem.
+`set_solver_iterations` must be called: by default there are no velocity iterations, and the friction then means nothing. Deep beds (from about 30 layers) and dense flow in 1.1.0: see `docs/deep_beds.md` in peclet-dem. More: the
+[fault table](audit-2026-12/CAPABILITIES.md).
+
+| fault | since | measured in |
+|---|---|---|
+| sliding, too much friction | 0.4.0 (read in the code) | 1.0.2, 1.1.0, main |
+| heaps | not known | 1.0.2, 1.1.0, main |
+| grains of different size or weight | 0.5.0 (read) | 1.0.0 to 1.1.0, main |
+| friction at zero gravity | 0.1.0 (read) | 1.0.0 to 1.1.0, main |
+| periodic side | not known | 1.0.2, 1.1.0, main |
+
+1.0.0, 1.0.1 and 1.0.2 have the same solver code.
+
+## Before you use `step_hertz`
+
+What a script written for `step()` meets, in this order (1.0.2 and 1.1.0):
+1. **Refused with a message:** periodic sides; walls by `add_plane`; more than four wall fields. Give the floor one field and each pair of opposite walls one.
+2. **Not done, without a message:** walls by `add_analytic_wall` (the grains fall through), external forces and torques, the thermostat, growth. Main refuses them.
+3. **The time step of `step()` explodes, without a message.** Call `set_hertz_material(0, 1e6, 0.25)` first; with diameter 1, mass 1 and g 10 a time step of 1e-4 is right (`sqrt(d / g)` times 3e-4). Do not use the default stiffness of 1e9: it needs a step so small that slow grains stand still, for lack of digits, also without a message.
+4. **Calls of 16 steps or fewer never renew the list of contacts**, and grains fall through the floor: at least 100 steps per call.
+5. **A wall has friction 0 and restitution 0** unless you say so: `build_wall_sdf(...).add_to(sim, restitution=0.3, friction=0.3)`. Its field must reach further than any grain gets, since its end acts as a wall.
+6. Bodies much longer than wide that tumble freely turn wrong by up to 14 % in the releases. On several ranks (`step_hertz_mpi`): masses, materials and scales must not change between calls, and no rebalance (momentum 3 to 8 % off, or NaN).
+
+It takes 3 to 9 times as long as `step()`.
 
 ## 1. Heaps, slopes, collapses
 
-**Under review since 1 January 2027: the `step_hertz` reference of these runs was faulty (its floor ended, and the grains piled up there). Do not use the numbers on heaps, slopes and collapses, nor the statement that a heap creeps without end.**
+576 equal spheres settle in a box of 8.85 by 8.85; then one wall is taken away and the bed falls out into a channel of the same width. Heights are mean heights of the grains, the slope is that
+of the heap in this narrow channel (no angle of repose of a wide heap).
 
-576 equal spheres settle in a box of 8.85 by 8.85; then one wall is taken away. Mean height of the grains, mean of 3 starts
-(`step_hertz`: 2 starts, with 1.1.0). Every solver starts from its own settled bed (3.3 to 3.8 high).
+### On a rough floor (a layer of fixed grains) a heap comes to rest
 
-| friction | version | sleeping on, at rest | sleeping off, after 8 | 20 | 40 | 80 |
-|---|---|---|---|---|---|---|
-| 0.2 | **`step_hertz`** | | **1.23** | **1.22** | **1.22** | |
-| | main | 1.42 | 1.17 | 0.94 | 0.69 | 0.50 |
-| | 1.1.0 | 1.49 | 1.36 | 1.03 | 0.78 | 0.53 |
-| | 1.0.2 | 1.86 | 1.42 | 1.08 | 0.80 | 0.53 |
-| 0.5 | **`step_hertz`** | | **1.62** | **1.58** | **1.58** | |
-| | main | 1.90 | 1.62 | 1.41 | 1.27 | 1.11 |
-| | 1.1.0 | 2.00 | 1.72 | 1.37 | 1.17 | 1.04 |
-| | 1.0.2 | 2.15 | 1.85 | 1.57 | 1.42 | 1.26 |
-| 0.8 | **`step_hertz`** | | **1.84** | **1.77** | **1.76** | |
-| | main | 2.04 | 1.82 | 1.71 | 1.64 | 1.62 |
-| | 1.1.0 | 2.12 | 1.85 | 1.56 | 1.41 | 1.26 |
-| | 1.0.2 | 2.29 | 2.00 | 1.79 | 1.66 | 1.51 |
+| friction | `step_hertz`, at rest | main, sleeping off | main, sleeping on (default) |
+|---|---|---|---|
+| 0.2 | 2.13, 19.6 degrees | +0.03 +- 0.02 | **+0.26 +- 0.02, 4.8 degrees steeper** |
+| 0.5 | 2.30, 22.0 degrees | +0.08 +- 0.02 | **+0.12 +- 0.02, 2.8 degrees steeper** |
+| 0.8 | 2.37, 23.6 degrees | +0.03 +- 0.02 | **+0.11 +- 0.03, 2.1 degrees steeper** |
 
-- **Sleeping on** (the default under gravity): grains fall asleep before the slope has finished falling. The heap then stands still, too high.
-- **Sleeping off:** the slope never stops. At friction 0.2 a single layer is left after 80 time units (0.50 is a grain lying on the floor).
-- **The collapse itself**, up to 8 time units, sleeping off: main is within 5 % of `step_hertz` at all three frictions. 1.1.0 is 11 % too high at friction 0.2, 6 % at 0.5
-  and right at 0.8; 1.0.2 is 15 %, 14 % and 9 % too high.
-- A smaller time step does not help (main, friction 0.5, dt 0.01, 0.005, 0.0025; 2 starts for the smaller two): sleeping off 1.11, 1.07, 1.12 at 80; sleeping on
-  1.90, 1.84, 1.75.
-- The cause of the creep is not known yet.
+Differences to `step_hertz` from one and the same settled bed, 4 to 6 starts. Friction moves the height only from 2.13 to 2.37, so 0.1 is much.
+
+- **Main with sleeping off** comes to rest within 20 time units, about 2 % higher than `step_hertz`. Half the time step gives the same, in both solvers.
+- **Main with sleeping on** freezes before the slope has finished falling.
+- **Releases with sleeping off** do not come to rest: the grains keep shaking and the heap sinks. After 80 time units at friction 0.2, 0.5, 0.8: 1.90, 1.93, 1.93 (1.1.0) and 2.04, 2.10, 2.13 (1.0.2).
+- **Releases with sleeping on** press grains into each other: deepest overlap at friction 0.5 0.17 to 0.49 diameters in 1.1.0 and 0.18 to 0.37 in 1.0.2 (main 0.000, `step_hertz` 0.01). Their heights mean nothing.
+
+### On a smooth floor it keeps spreading
+
+The bottom grains roll away, with `step_hertz` and with `step()` and sleeping off. Heights after 40 time units, sleeping off: `step_hertz` 0.66, 1.35, 1.64 at friction 0.2, 0.5, 0.8; main 0.69, 1.29, 1.62 (4 to 7 starts). At friction 0.5 main is 4 to 5 % lower, which is not explained; at
+0.2 and 0.8 there is no difference beyond 0.03. It goes on for hundreds of time units, in steps with rests between; at friction 0.8 one of five heaps on main stood still from t = 160 to 640. This is the physics of smooth spheres on a smooth plane, no fault. **With sleeping on, the default, the heap freezes:** main stays at 1.42, 1.90, 2.04, which is 115, 41 and 25 % too high after 40 time units.
+One common field for floor and side walls rounds the edge between them and keeps the lowest grains 0.1 to 0.2 off the wall. Our first reference had too short a floor.
 
 ### A level bed between four walls
 
@@ -59,7 +82,7 @@ The same bed with all four walls left in place, 80 time units more (`step_hertz`
 | | 1.1.0 | 3.34, 3.34 | 0.000 | 3.34, 3.30 | 0.23 |
 | | 1.0.2 | 3.40, 3.40 | 0.000 | 3.40, 3.30 | 0.07 |
 
-A level bed does not creep. On main it comes to rest, with sleeping on and off. In the releases with sleeping off the grains keep shaking and the bed packs a
+A level bed does not creep. On main it keeps its height within 0.8 %, with sleeping on and off. In the releases with sleeping off the grains keep shaking and the bed packs a
 little further, 1 to 4 %. The beds of the releases are too dense from the start; `docs/deep_beds.md` in peclet-dem has the heights for 10 to 60 layers.
 
 ## 2. Grains of different size or weight, under gravity
@@ -111,10 +134,36 @@ The values below 1 in the last column at the larger gaps are right: the line bet
 ratio is taken along the old one. All releases from 1.0.0 to 1.1.0 and main give the same picture. Older releases were not run. Keep gravity times the length of the run small
 against the speed of the grains.
 
-## How to use `step_hertz` here
+## 4. Sliding under gravity: too much friction
 
-Walls as a distance field (`build_wall_sdf`), not planes; a small time step (5e-5 with a stiffness of 1e6 in these units); at least 100 steps per call.
+The limit of the friction counts the push of the overlap correction as if it were load. That push moves grains and carries no force, so the friction can exceed its coefficient times the normal force. In the code since 0.4.0 (July 2026), with every switch at its default and the iterations set (20 + 30 for single bodies, 12 + 8 for spheres). Friction felt, where 0.300 was set:
+
+| largest of 30 runs (five time steps, three pulls) | main | 1.1.0 | 1.0.2 | `step_hertz` |
+|---|---|---|---|---|
+| cube on a plane | 0.42 | 0.39 | 0.30 | 0.30 |
+| cube on a large cube | 0.43 | 0.38 | 0.32 | 0.30 |
+| rod, along its axis | 0.51 | 0.36 | 0.31 | 0.30 |
+| plate | 0.56 | 0.48 | 0.30 | 0.30 |
+| one sphere that cannot turn | 0.30 | 0.30 | 0.30 | 0.30 |
+| 5 layers of spheres sliding on a floor (4 runs of 2 pulls, sleeping off, periodic sides) | 0.32 to 0.35 | 0.34 to 0.51 | 0.39 to 0.47 | |
+| the same, spheres that cannot turn | 0.30 | 0.42 to 0.45 | 0.39 to 0.42 | |
+| 15 layers, spheres that cannot turn | 0.30 | 0.50, 0.80 | 0.42, 0.44 | |
+
+Why five layers of ordinary spheres feel a little too much on main is not known. Slope in a rotating drum, degrees, 3 starts (`step_hertz`: cubes 2 per release; 2572 spheres 2 starts with main; 829 spheres 3 starts, from `deep_beds.md`):
+
+| drum | main | 1.1.0 | 1.0.2 | `step_hertz` |
+|---|---|---|---|---|
+| 100 cubes, friction 0.4 | 52 to 54 | 50 to 54 | 41 to 50 | 40 to 42 |
+| 2572 spheres, friction 0.4, wall 0.2 | 39 to 40 | 44 to 45 | 44 | 38 |
+| 829 spheres, friction 0.5 | | 40 to 41 | 42 to 43 | 39 |
+
+A bed of cubes does worse than slide: ten layers under gravity do not come to rest in 1.1.0, with cubes up to 0.95 of a side inside the wall; in 1.0.2 they rest, with cubes up to 0.28 of a side inside each other.
+
+**`step_hertz` is right in all of this** (friction 0.294 to 0.305, the bed of cubes at rest). For the cubes it took 4 to 7 times as long as `step`, on two threads against one. **Not a way out:** 1.0.2 instead of 1.1.0 (right for single bodies only, within 2 %, a cube on a cube 6 %); a gravity of 1e-3 with the weight given as an external force (right for single bodies and two or three layers; ten layers are crushed in 1.1.0 and sink in 1.0.2).
+With sleeping on, a body that starts from rest and is pulled just above its friction can fall asleep and never start, in both releases and on main: `set_sleeping(False)`.
+
+Not run: 1.0.0, 1.0.1 and older, the GPU, `step_mpi`.
 
 ## What was not measured
 
-Sections 1 and 2 use spheres only. Section 1 was not run with 1.0.0 and 1.0.1. Not measured: moving walls (drums, where sleeping is off); several ranks; heaps of grains of different size.
+Sections 1 and 2 use spheres only. Section 1 was not run with 1.0.0 and 1.0.1, nor on a GPU, nor for wide heaps. Not measured: moving walls other than the drums of section 4; several ranks; heaps of grains of different size.
